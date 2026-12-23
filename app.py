@@ -1,0 +1,406 @@
+import os
+import sqlite3
+from datetime import date, datetime
+from pathlib import Path
+
+import streamlit as st
+from PIL import Image
+from google import genai
+from google.genai import types
+
+APP_DIR = Path(__file__).parent
+DB_PATH = APP_DIR / "chefmate.db"
+
+st.set_page_config(
+    page_title="ChefMate AI | Smart Recipes, Cooking Assistant & Kitchen Tools",
+    page_icon="🍳",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown("""
+<style>
+:root { --cm-green: #174c3c; --cm-cream: #f7f4eb; }
+.stApp { background: #fbfaf6; }
+[data-testid="stSidebar"] { background: #edf3ed; }
+.hero {
+  background: linear-gradient(120deg,#123d32,#28634e);
+  padding: 2.2rem 2.4rem; border-radius: 22px; color: white;
+  margin-bottom: 1.2rem;
+}
+.hero h1 { color: white; font-size: clamp(2.2rem,5vw,3.6rem); margin:0; }
+.hero p { color:#e4eee8; font-size:1.08rem; max-width:760px; }
+.eyebrow { color:#c6dfcf; text-transform:uppercase; letter-spacing:.16em; font-size:.75rem; font-weight:700; }
+.feature {
+  background:white; border:1px solid #e7e9e2; border-radius:16px;
+  padding:1rem 1.1rem; min-height:125px;
+}
+.small-muted { color:#64746b; font-size:.9rem; }
+div.stButton > button[kind="primary"] { background:#1b5945; border-color:#1b5945; }
+</style>
+""", unsafe_allow_html=True)
+
+def db():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.execute("""CREATE TABLE IF NOT EXISTS saved_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS pantry (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ingredient TEXT NOT NULL,
+        quantity TEXT,
+        expiry TEXT
+    )""")
+    conn.commit()
+    return conn
+
+conn = db()
+
+def get_api_key():
+    try:
+        return st.secrets.get("GEMINI_API_KEY", "")
+    except Exception:
+        return os.getenv("GEMINI_API_KEY", "")
+
+def ai_client():
+    key = get_api_key()
+    if not key:
+        return None
+    return genai.Client(api_key=key)
+
+def ask_gemini(prompt, image=None):
+    client = ai_client()
+    if client is None:
+        st.error("Gemini API key not configured. Add GEMINI_API_KEY in Streamlit app Secrets. See SETUP.md.")
+        return None
+    contents = [prompt]
+    if image is not None:
+        image.seek(0)
+        contents.append(Image.open(image))
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=contents,
+            config=types.GenerateContentConfig(temperature=0.7),
+        )
+        return response.text or "The AI returned an empty response."
+    except Exception as exc:
+        st.error(f"Gemini request failed: {exc}")
+        return None
+
+def save_item(item_type, title, content):
+    conn.execute(
+        "INSERT INTO saved_items(item_type,title,content,created_at) VALUES(?,?,?,?)",
+        (item_type, title[:200], content, datetime.now().isoformat(timespec="seconds"))
+    )
+    conn.commit()
+
+def show_ai_result(result, kind, title):
+    if result:
+        st.markdown(result)
+        if st.button("💾 Save this result", key=f"save_{kind}_{title}"):
+            save_item(kind, title, result)
+            st.success("Saved in this app's local database.")
+
+def page_home():
+    st.markdown("""
+    <div class="hero">
+      <div class="eyebrow">Your intelligent kitchen companion</div>
+      <h1>Cook smarter with ChefMate AI.</h1>
+      <p>Discover recipes, identify ingredients, plan meals and manage kitchen costs — all in one practical AI-powered cooking workspace.</p>
+    </div>
+    """, unsafe_allow_html=True)
+    st.header("Welcome to ChefMate AI")
+    st.write("ChefMate AI helps home cooks, culinary students, chefs and restaurant teams turn ingredients and ideas into better cooking decisions.")
+    cols = st.columns(3)
+    features = [
+        ("🥕","Create recipes","Generate ideas from ingredients you already have."),
+        ("📷","Recognise food","Upload a food or ingredient photo for AI analysis."),
+        ("👩‍🍳","Ask the chef","Get step-by-step cooking guidance."),
+        ("⚖️","Scale recipes","Adjust ingredient quantities for any serving size."),
+        ("💰","Calculate food cost","Estimate recipe cost, selling price and margin."),
+        ("📅","Plan meals","Build meal plans and shopping lists."),
+    ]
+    for i,(icon,title,desc) in enumerate(features):
+        with cols[i%3]:
+            st.markdown(f'<div class="feature"><h3>{icon} {title}</h3><div class="small-muted">{desc}</div></div>', unsafe_allow_html=True)
+    st.divider()
+    st.subheader("Start with a tool")
+    a,b,c = st.columns(3)
+    with a:
+        if st.button("🥘 Generate a recipe", use_container_width=True):
+            st.session_state.page = "AI Recipe Generator"; st.rerun()
+    with b:
+        if st.button("📷 Identify ingredients", use_container_width=True):
+            st.session_state.page = "Food & Ingredient Recognition"; st.rerun()
+    with c:
+        if st.button("💬 Ask the cooking assistant", use_container_width=True):
+            st.session_state.page = "AI Cooking Assistant"; st.rerun()
+    st.caption("AI-generated recipes and nutrition estimates are suggestions. Verify food safety, allergens and nutrition details before relying on them.")
+
+def page_recipe():
+    st.header("🥘 AI Recipe Generator")
+    st.write("Create a recipe around the ingredients, cuisine, budget and time you have.")
+    with st.form("recipe_form"):
+        ingredients = st.text_area("Available ingredients", placeholder="e.g. chicken, rice, onions, tomatoes, coconut milk")
+        cuisine = st.selectbox("Cuisine", ["Any","Sri Lankan","Indian","Italian","Chinese","Japanese","Thai","Mexican","Mediterranean","French"])
+        budget = st.text_input("Budget (optional)", placeholder="e.g. LKR 1500")
+        minutes = st.slider("Maximum cooking time", 10, 180, 45)
+        diet = st.text_input("Dietary needs or allergies (optional)")
+        submitted = st.form_submit_button("✨ Generate recipe", type="primary")
+    if submitted:
+        if not ingredients.strip():
+            st.warning("Enter at least one ingredient.")
+        else:
+            prompt = f"""Act as a careful professional chef. Create one practical recipe using these available ingredients: {ingredients}.
+Cuisine: {cuisine}. Budget: {budget or 'not specified'}. Maximum time: {minutes} minutes. Dietary needs/allergies: {diet or 'not specified'}.
+Return: recipe title, short description, prep/cook/total time, servings, ingredients with quantities, numbered method, chef tips, possible allergens, and substitutions. Do not claim an allergy-safe result unless ingredients and cross-contamination are verified. Use clear Markdown."""
+            with st.spinner("ChefMate is creating your recipe..."):
+                result = ask_gemini(prompt)
+            show_ai_result(result, "recipe", "Generated recipe")
+
+def page_recognition():
+    st.header("📷 Food & Ingredient Recognition")
+    st.write("Upload a clear photograph. AI will describe what it can recognise and suggest ways to use it.")
+    uploaded = st.file_uploader("Upload a food or ingredient photo", type=["jpg","jpeg","png","webp"])
+    mode = st.radio("What should ChefMate analyse?", ["Identify ingredients","Identify a prepared dish","Both"], horizontal=True)
+    if uploaded:
+        st.image(uploaded, caption="Uploaded image", use_container_width=True)
+        if st.button("🔍 Analyse image", type="primary"):
+            prompt = f"""Analyse this image for: {mode}. List only visual observations and likely identifications, with confidence (high/medium/low). Mention uncertainty and do not invent ingredients that cannot be seen. Suggest 3 suitable dish ideas. If it is prepared food, describe likely components but do not assert exact ingredients or allergen safety."""
+            with st.spinner("Analysing image..."):
+                result = ask_gemini(prompt, uploaded)
+            show_ai_result(result, "image_analysis", "Image analysis")
+
+def page_substitution():
+    st.header("🔁 Ingredient Substitution")
+    with st.form("sub_form"):
+        original = st.text_input("Ingredient to replace")
+        reason = st.selectbox("Why do you need a substitute?", ["Unavailable","Allergy or intolerance","Lower cost","Vegetarian or vegan","Different flavour"])
+        dish = st.text_input("What are you cooking?")
+        submit = st.form_submit_button("Find substitutes", type="primary")
+    if submit:
+        if original.strip():
+            with st.spinner("Finding alternatives..."):
+                result = ask_gemini(f"Suggest substitutes for {original} in {dish or 'a general recipe'}. Reason: {reason}. Give 3-5 options, quantities/equivalences, how taste/texture changes, and warnings. If allergy-related, clearly warn about cross-contact and label verification; do not guarantee safety.")
+            show_ai_result(result, "substitution", f"Substitutes for {original}")
+        else: st.warning("Enter an ingredient.")
+
+def page_scaling():
+    st.header("⚖️ Recipe Scaling Calculator")
+    st.write("A precise quantity calculator for changing the number of servings.")
+    with st.form("scale_form"):
+        base = st.number_input("Original servings", min_value=1, value=4)
+        target = st.number_input("Desired servings", min_value=1, value=6)
+        ingredients = st.text_area("Ingredients and original quantities", placeholder="2 cups rice\n500 g chicken\n1 tbsp oil")
+        submit = st.form_submit_button("Calculate scaled recipe", type="primary")
+    if submit:
+        factor = target/base
+        st.metric("Scaling factor", f"{factor:.2f}×")
+        st.markdown("**Scaled quantities**")
+        for line in ingredients.splitlines():
+            if line.strip(): st.write(f"• {line.strip()}  →  **{factor:.2f} × original quantity**")
+        st.info("For best accuracy, enter numeric quantities and units. Cooking time, seasoning and pan size may not scale linearly.")
+
+def page_assistant():
+    st.header("👩‍🍳 AI Cooking Assistant")
+    st.write("Ask questions about techniques, ingredients, troubleshooting and cooking steps.")
+    if "chat" not in st.session_state: st.session_state.chat = []
+    for item in st.session_state.chat:
+        with st.chat_message(item["role"]): st.markdown(item["content"])
+    prompt = st.chat_input("Ask ChefMate a cooking question...")
+    if prompt:
+        st.session_state.chat.append({"role":"user","content":prompt})
+        with st.chat_message("user"): st.markdown(prompt)
+        history = "\n".join(f'{x["role"]}: {x["content"]}' for x in st.session_state.chat[-12:])
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                answer = ask_gemini("You are ChefMate, a helpful and careful cooking assistant. Give practical, clear instructions. Be cautious with food safety, allergies and cooking temperatures. Conversation:\n"+history)
+            if answer:
+                st.markdown(answer)
+                st.session_state.chat.append({"role":"assistant","content":answer})
+    if st.button("Clear conversation"):
+        st.session_state.chat = []; st.rerun()
+
+def page_plating():
+    st.header("🎨 AI Food Plating Designer")
+    with st.form("plating"):
+        dish = st.text_input("Dish name")
+        style = st.selectbox("Presentation style", ["Fine dining","Modern casual","Rustic","Minimalist","Traditional"])
+        equipment = st.text_input("Available plate / garnish items (optional)")
+        submit = st.form_submit_button("Design my plating", type="primary")
+    if submit and dish:
+        result = ask_gemini(f"Create a professional plating concept for {dish}. Style: {style}. Available items: {equipment or 'not specified'}. Describe plate choice, placement, height, colour balance, sauce, garnish, and a practical step-by-step plating sequence. Avoid suggesting inedible garnishes.")
+        show_ai_result(result, "plating", f"Plating {dish}")
+
+def page_menu():
+    st.header("🍽️ Restaurant Menu Generator")
+    with st.form("menu"):
+        restaurant = st.text_input("Restaurant concept/name")
+        cuisine = st.selectbox("Cuisine type", ["Sri Lankan","Fusion","Italian","Indian","Chinese","Japanese","International","Other"])
+        audience = st.text_input("Target customers")
+        budget = st.text_input("Target price range (optional)")
+        count = st.slider("Number of menu items", 5, 30, 12)
+        submit = st.form_submit_button("Generate restaurant menu", type="primary")
+    if submit:
+        result = ask_gemini(f"Design a coherent professional {cuisine} restaurant menu for {restaurant or 'a new restaurant'}. Target customers: {audience or 'general'}. Price range: {budget or 'not specified'}. Include {count} items grouped into categories, short descriptions, suggested prices only if enough context is available (otherwise mark as placeholders), and vegetarian indicators. Do not invent verified costs.")
+        show_ai_result(result, "menu", f"{restaurant or cuisine} menu")
+
+def page_cost():
+    st.header("💰 Food Cost & Selling Price Calculator")
+    st.write("Enter ingredient costs to calculate recipe cost and indicative selling prices.")
+    with st.form("cost"):
+        raw = st.text_area("Ingredient costs (one per line: ingredient, quantity cost)", placeholder="Chicken, 800\nRice, 150\nVegetables, 250")
+        portions = st.number_input("Number of portions", min_value=1, value=4)
+        target_pct = st.slider("Target food-cost percentage", 10, 80, 30)
+        submit = st.form_submit_button("Calculate costs", type="primary")
+    if submit:
+        total = 0.0
+        valid = 0
+        for line in raw.splitlines():
+            try:
+                name, value = line.rsplit(",",1)
+                total += float(value.strip()); valid += 1
+            except Exception: pass
+        if valid == 0:
+            st.warning("Enter at least one valid line, for example: Rice, 150")
+        else:
+            portion = total/portions
+            selling = portion/(target_pct/100)
+            a,b,c = st.columns(3)
+            a.metric("Total ingredient cost", f"{total:,.2f}")
+            b.metric("Cost per portion", f"{portion:,.2f}")
+            c.metric("Indicative selling price", f"{selling:,.2f}")
+            st.caption("Currency is whatever currency you used for your inputs. This excludes labour, utilities, rent, packaging, tax and other overheads.")
+
+def page_nutrition():
+    st.header("🥗 AI Nutrition Estimator")
+    st.warning("Nutrition values are approximate estimates, not laboratory analysis or medical advice.")
+    with st.form("nutrition"):
+        ingredients = st.text_area("Ingredients with quantities", placeholder="100 g rice\n150 g chicken breast\n1 tbsp olive oil")
+        servings = st.number_input("Servings", min_value=1, value=2)
+        submit = st.form_submit_button("Estimate nutrition", type="primary")
+    if submit and ingredients:
+        result = ask_gemini(f"Estimate calories, protein, carbohydrates, fat and fibre for this recipe: {ingredients}. Number of servings: {servings}. State assumptions, estimate per full recipe and per serving, and explain uncertainty. Do not present as exact medical nutrition data.")
+        show_ai_result(result, "nutrition", "Nutrition estimate")
+
+def page_mealplan():
+    st.header("📅 AI Meal Planner")
+    with st.form("mealplan"):
+        days = st.selectbox("Plan length", [1,3,5,7])
+        people = st.number_input("People", min_value=1, value=2)
+        budget = st.text_input("Total budget (optional)")
+        preference = st.text_input("Food preferences / restrictions")
+        meals = st.multiselect("Meals", ["Breakfast","Lunch","Dinner","Snacks"], default=["Breakfast","Lunch","Dinner"])
+        submit = st.form_submit_button("Create meal plan", type="primary")
+    if submit:
+        result = ask_gemini(f"Create a {days}-day meal plan for {people} people. Budget: {budget or 'not specified'}. Preferences/restrictions: {preference or 'none specified'}. Meals: {', '.join(meals)}. Include balanced variety, simple preparation notes, and a consolidated shopping list. Label estimates and ask users to verify allergens.")
+        show_ai_result(result, "meal_plan", f"{days}-day meal plan")
+
+def page_inventory():
+    st.header("🥬 Pantry & Food Waste Assistant")
+    st.write("Keep a simple pantry list and ask ChefMate for ideas to use items approaching expiry.")
+    with st.form("pantry_add"):
+        ingredient = st.text_input("Ingredient")
+        quantity = st.text_input("Quantity (optional)")
+        expiry = st.date_input("Expiry date", value=date.today())
+        submit = st.form_submit_button("Add to pantry")
+    if submit and ingredient:
+        conn.execute("INSERT INTO pantry(ingredient,quantity,expiry) VALUES(?,?,?)",(ingredient,quantity,str(expiry)))
+        conn.commit(); st.success("Ingredient added.")
+    rows = conn.execute("SELECT id,ingredient,quantity,expiry FROM pantry ORDER BY expiry").fetchall()
+    if rows:
+        st.subheader("Your pantry")
+        for rid,name,qty,exp in rows:
+            col1,col2 = st.columns([5,1])
+            col1.write(f"**{name}** — {qty or 'quantity not set'} · expiry: {exp}")
+            if col2.button("Remove", key=f"del_{rid}"):
+                conn.execute("DELETE FROM pantry WHERE id=?",(rid,)); conn.commit(); st.rerun()
+        if st.button("Suggest recipes using my pantry", type="primary"):
+            pantry_text = "\n".join(f"{r[1]} ({r[2]}) expires {r[3]}" for r in rows)
+            result = ask_gemini("Suggest recipes prioritising ingredients that expire soon. Pantry:\n"+pantry_text+"\nGive practical recipes and food-safety reminders. Never recommend using food that appears spoiled.")
+            show_ai_result(result, "pantry_recipes", "Pantry recipe ideas")
+    else:
+        st.info("Your pantry is empty. Add ingredients above.")
+
+def page_shopping():
+    st.header("🛒 AI Shopping List Generator")
+    with st.form("shopping"):
+        recipes = st.text_area("Recipes or menu items", placeholder="Chicken curry, rice, dhal...")
+        people = st.number_input("Number of people", min_value=1, value=4)
+        submit = st.form_submit_button("Generate shopping list", type="primary")
+    if submit and recipes:
+        result = ask_gemini(f"Create a consolidated shopping list for {people} people based on: {recipes}. Group by produce, protein, dairy, pantry and other. Combine duplicates, provide estimated quantities and mark uncertain amounts.")
+        show_ai_result(result, "shopping_list", "Shopping list")
+
+def page_reviews():
+    st.header("⭐ Restaurant Customer Review Analyzer")
+    with st.form("reviews"):
+        reviews = st.text_area("Paste customer reviews", height=180)
+        submit = st.form_submit_button("Analyse reviews", type="primary")
+    if submit and reviews:
+        result = ask_gemini("Analyse these customer reviews. Summarise recurring positive themes, complaints, service/food/price issues, actionable improvements and representative short paraphrases. Do not invent statistics or customer identities.\n\n"+reviews)
+        show_ai_result(result, "review_analysis", "Customer review analysis")
+
+def page_cuisine():
+    st.header("🌍 International Cuisine Expert")
+    with st.form("cuisine"):
+        country = st.text_input("Country or cuisine", placeholder="e.g. Sri Lanka, Japan, Mexico")
+        topic = st.selectbox("Explore", ["Famous dishes","Traditional ingredients","Cooking techniques","Food culture","Beginner's guide"])
+        submit = st.form_submit_button("Explore cuisine", type="primary")
+    if submit and country:
+        result = ask_gemini(f"Explain {topic.lower()} for {country}. Be culturally respectful, distinguish regional variation, explain unfamiliar ingredients and offer a beginner-friendly example.")
+        show_ai_result(result, "cuisine", f"{country} {topic}")
+
+def page_saved():
+    st.header("📚 Saved ChefMate Results")
+    rows = conn.execute("SELECT id,item_type,title,content,created_at FROM saved_items ORDER BY id DESC").fetchall()
+    if not rows:
+        st.info("No saved results yet. Generate something and use its Save button.")
+    for rid,kind,title,content,created in rows:
+        with st.expander(f"{title} · {kind} · {created}"):
+            st.markdown(content)
+            if st.button("Delete", key=f"saved_del_{rid}"):
+                conn.execute("DELETE FROM saved_items WHERE id=?",(rid,)); conn.commit(); st.rerun()
+
+PAGES = {
+    "Home": page_home,
+    "AI Recipe Generator": page_recipe,
+    "Food & Ingredient Recognition": page_recognition,
+    "Ingredient Substitution": page_substitution,
+    "Recipe Scaling Calculator": page_scaling,
+    "AI Cooking Assistant": page_assistant,
+    "Food Plating Designer": page_plating,
+    "Restaurant Menu Generator": page_menu,
+    "Food Cost Calculator": page_cost,
+    "Nutrition Analyzer": page_nutrition,
+    "AI Meal Planner": page_mealplan,
+    "Pantry & Food Waste Assistant": page_inventory,
+    "Shopping List Generator": page_shopping,
+    "Customer Review Analyzer": page_reviews,
+    "International Cuisine Expert": page_cuisine,
+    "Saved Results": page_saved,
+}
+
+st.sidebar.markdown("# 🍳 ChefMate AI")
+st.sidebar.caption("Smart cooking. Better kitchens.")
+default_page = st.session_state.get("page", "Home")
+page_names = list(PAGES.keys())
+if default_page not in page_names: default_page = "Home"
+selected = st.sidebar.radio("Explore ChefMate", page_names, index=page_names.index(default_page))
+st.session_state.page = selected
+st.sidebar.divider()
+st.sidebar.caption("Powered by Google Gemini")
+if not get_api_key():
+    st.sidebar.warning("AI key not configured")
+else:
+    st.sidebar.success("AI connection key detected")
+st.sidebar.caption("Nutrition, allergen and food-safety outputs are guidance only and require verification.")
+
+PAGES[selected]()
+st.divider()
+st.caption("© ChefMate AI · An intelligent cooking and kitchen management platform")
