@@ -83,7 +83,7 @@ def ask_gemini(prompt, image=None):
         contents.append(Image.open(image))
     try:
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=contents,
             config=types.GenerateContentConfig(temperature=0.7),
         )
