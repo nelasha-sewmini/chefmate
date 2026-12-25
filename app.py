@@ -1,3 +1,5 @@
+import base64
+from io import BytesIO
 import os
 import sqlite3
 from datetime import date, datetime
@@ -550,16 +552,172 @@ def page_assistant():
     if st.button("Clear conversation"):
         st.session_state.chat = []; st.rerun()
 
+
 def page_plating():
     st.header("🎨 AI Food Plating Designer")
+    st.write(
+        "Transform your dish into a professional restaurant-style "
+        "presentation with an AI-generated image."
+    )
+
     with st.form("plating"):
-        dish = st.text_input("Dish name")
-        style = st.selectbox("Presentation style", ["Fine dining","Modern casual","Rustic","Minimalist","Traditional"])
-        equipment = st.text_input("Available plate / garnish items (optional)")
-        submit = st.form_submit_button("Design my plating", type="primary")
-    if submit and dish:
-        result = ask_gemini(f"Create a professional plating concept for {dish}. Style: {style}. Available items: {equipment or 'not specified'}. Describe plate choice, placement, height, colour balance, sauce, garnish, and a practical step-by-step plating sequence. Avoid suggesting inedible garnishes.")
-        show_ai_result(result, "plating", f"Plating {dish}")
+        dish = st.text_input(
+            "Dish name",
+            placeholder="e.g. Sri Lankan chicken kottu"
+        )
+
+        style = st.selectbox(
+            "Presentation style",
+            [
+                "Fine dining",
+                "Modern casual",
+                "Rustic",
+                "Minimalist",
+                "Traditional",
+                "Luxury restaurant"
+            ]
+        )
+
+        plate = st.selectbox(
+            "Plate style",
+            [
+                "White ceramic plate",
+                "Black luxury plate",
+                "Rustic ceramic plate",
+                "Modern artistic plate",
+                "Traditional serving dish"
+            ]
+        )
+
+        equipment = st.text_input(
+            "Available garnishes or decorations (optional)",
+            placeholder="e.g. coriander, lime, microgreens"
+        )
+
+        submit = st.form_submit_button(
+            "✨ Generate Plating Design",
+            type="primary",
+            use_container_width=True
+        )
+
+    if submit:
+        if not dish.strip():
+            st.warning("Please enter a dish name.")
+            return
+
+        client = ai_client()
+
+        if client is None:
+            st.error("Please configure your Gemini API key first.")
+            return
+
+        description_prompt = f"""
+        Act as a professional fine-dining chef and food stylist.
+
+        Create a professional plating concept for: {dish}
+
+        Presentation style: {style}
+        Plate: {plate}
+        Available garnishes: {equipment or "Chef's choice"}
+
+        Explain:
+        1. Plate arrangement
+        2. Food positioning
+        3. Colour balance
+        4. Sauce decoration
+        5. Garnishes
+        6. Step-by-step plating instructions
+
+        Make the concept practical and visually attractive.
+        """
+
+        image_prompt = f"""
+        Create a highly realistic professional food photography image
+        of {dish}, beautifully plated in a {plate}.
+
+        Presentation style: {style}.
+        Available garnishes: {equipment or "appropriate chef-selected garnishes"}.
+
+        Show:
+        - The complete finished dish on the plate.
+        - Beautiful professional restaurant presentation.
+        - Carefully arranged ingredients.
+        - Attractive colours, textures and realistic food details.
+        - Elegant garnishing and sauce decoration.
+        - Professional studio food photography.
+        - Soft natural lighting.
+        - A clean, sophisticated restaurant background.
+
+        Photograph the dish from a slightly elevated 45-degree angle.
+        Make the food look appetizing and realistic.
+
+        IMPORTANT:
+        Generate an actual food photograph, not a drawing,
+        infographic, menu, collage or text-based design.
+        Do not include words or watermarks.
+        """
+
+        try:
+            with st.spinner(
+                "👩‍🍳 ChefMate is designing your plate and creating its image..."
+            ):
+                description = ask_gemini(description_prompt)
+
+                image_response = client.interactions.create(
+                    model="gemini-nano-banana-3",
+                    input=image_prompt
+                )
+
+                generated_image = image_response.output_image
+
+                if not generated_image or not generated_image.data:
+                    st.error("The image model did not return an image.")
+                    return
+
+                image_bytes = base64.b64decode(
+                    generated_image.data
+                )
+
+            st.success("Your plating design is ready!")
+
+            st.subheader("📝 Professional Plating Concept")
+
+            if description:
+                st.markdown(description)
+
+                show_ai_result(
+                    description,
+                    "plating",
+                    f"Plating {dish}"
+                )
+
+            st.divider()
+
+            st.subheader("📸 Your AI-Generated Plate")
+
+            st.image(
+                BytesIO(image_bytes),
+                caption=f"ChefMate AI plating design: {dish}",
+                use_container_width=True
+            )
+
+            st.download_button(
+                label="⬇️ Download Plating Image",
+                data=image_bytes,
+                file_name="chefmate_plating_design.png",
+                mime="image/png",
+                use_container_width=True
+            )
+
+        except Exception as exc:
+            st.error(
+                f"Could not generate the plating design: {exc}"
+            )
+            st.info(
+                "Check your Gemini API key, model access and available "
+                "API quota, then try again."
+            )
+
 
 def page_menu():
     st.header("🍽️ Restaurant Menu Generator")
