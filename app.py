@@ -688,18 +688,104 @@ def page_nutrition():
         result = ask_gemini(f"Estimate calories, protein, carbohydrates, fat and fibre for this recipe: {ingredients}. Number of servings: {servings}. State assumptions, estimate per full recipe and per serving, and explain uncertainty. Do not present as exact medical nutrition data.")
         show_ai_result(result, "nutrition", "Nutrition estimate")
 
+
 def page_mealplan():
     st.header("📅 AI Meal Planner")
+    st.write(
+        "Create a complete meal schedule with recipes, "
+        "preparation notes and a consolidated shopping list."
+    )
+
     with st.form("mealplan"):
-        days = st.selectbox("Plan length", [1,3,5,7])
-        people = st.number_input("People", min_value=1, value=2)
+        days = st.selectbox("Plan length", [1, 3, 5, 7])
+        people = st.number_input("Number of people", min_value=1, value=2)
         budget = st.text_input("Total budget (optional)")
         preference = st.text_input("Food preferences / restrictions")
-        meals = st.multiselect("Meals", ["Breakfast","Lunch","Dinner","Snacks"], default=["Breakfast","Lunch","Dinner"])
-        submit = st.form_submit_button("Create meal plan", type="primary")
+
+        meals = st.multiselect(
+            "Meals",
+            ["Breakfast", "Lunch", "Dinner", "Snacks"],
+            default=["Breakfast", "Lunch", "Dinner"]
+        )
+
+        submit = st.form_submit_button(
+            "Create meal plan",
+            type="primary",
+            use_container_width=True
+        )
+
     if submit:
-        result = ask_gemini(f"Create a {days}-day meal plan for {people} people. Budget: {budget or 'not specified'}. Preferences/restrictions: {preference or 'none specified'}. Meals: {', '.join(meals)}. Include balanced variety, simple preparation notes, and a consolidated shopping list. Label estimates and ask users to verify allergens.")
-        show_ai_result(result, "meal_plan", f"{days}-day meal plan")
+        if not meals:
+            st.warning("Please select at least one meal.")
+            return
+
+        meal_list = ", ".join(meals)
+
+        prompt = f"""
+        You are a professional meal-planning chef and nutrition assistant.
+
+        Create a COMPLETE {days}-DAY MEAL PLAN for {people} people.
+
+        IMPORTANT REQUIREMENTS:
+        1. You MUST include exactly {days} days.
+        2. Label every day clearly: DAY 1, DAY 2, and so on,
+           ending at DAY {days}.
+        3. Include EVERY selected meal on EVERY day:
+           {meal_list}.
+        4. Do not skip days or meals.
+        5. Do not provide only one day's meals.
+        6. Give each meal a different suitable dish where practical.
+        7. Include ingredient quantities for {people} people.
+        8. Include brief preparation instructions for every meal.
+        9. Consider nutritional balance and variety.
+        10. Avoid repeating the same dishes unnecessarily.
+
+        BUDGET:
+        {budget if budget else "No budget specified"}
+
+        FOOD PREFERENCES AND RESTRICTIONS:
+        {preference if preference else "None specified"}
+
+        OUTPUT FORMAT:
+
+        # DAY 1
+        ## Breakfast
+        Dish name:
+        Ingredients:
+        Preparation:
+
+        ## Lunch
+        Dish name:
+        Ingredients:
+        Preparation:
+
+        ## Dinner
+        Dish name:
+        Ingredients:
+        Preparation:
+
+        Continue this structure for all {days} days and all selected meals.
+
+        At the end, include:
+        # CONSOLIDATED SHOPPING LIST
+        Organize all ingredients by category and provide quantities
+        for the complete plan.
+
+        Also include estimated budget information if sufficient
+        information is available. Clearly label estimates.
+
+        Finish with a reminder to verify allergens and dietary needs.
+        """
+
+        result = ask_gemini(prompt)
+
+        if result:
+            show_ai_result(
+                result,
+                "meal_plan",
+                f"{days}-day meal plan"
+            )
+
 
 def page_inventory():
     st.header("🥬 Pantry & Food Waste Assistant")
