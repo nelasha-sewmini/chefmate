@@ -574,32 +574,108 @@ def page_menu():
         result = ask_gemini(f"Design a coherent professional {cuisine} restaurant menu for {restaurant or 'a new restaurant'}. Target customers: {audience or 'general'}. Price range: {budget or 'not specified'}. Include {count} items grouped into categories, short descriptions, suggested prices only if enough context is available (otherwise mark as placeholders), and vegetarian indicators. Do not invent verified costs.")
         show_ai_result(result, "menu", f"{restaurant or cuisine} menu")
 
+
 def page_cost():
     st.header("💰 Food Cost & Selling Price Calculator")
-    st.write("Enter ingredient costs to calculate recipe cost and indicative selling prices.")
+    st.write(
+        "Calculate total recipe costs, cost per portion "
+        "and an indicative selling price."
+    )
+
     with st.form("cost"):
-        raw = st.text_area("Ingredient costs (one per line: ingredient, quantity cost)", placeholder="Chicken, 800\nRice, 150\nVegetables, 250")
-        portions = st.number_input("Number of portions", min_value=1, value=4)
-        target_pct = st.slider("Target food-cost percentage", 10, 80, 30)
-        submit = st.form_submit_button("Calculate costs", type="primary")
+        raw = st.text_area(
+            "Ingredient costs (one per line: ingredient, cost)",
+            placeholder="Chicken, 800\nRice, 150\nVegetables, 250\nCoconut milk, 200"
+        )
+
+        portions = st.number_input(
+            "Number of portions",
+            min_value=1,
+            value=4
+        )
+
+        target_pct = st.slider(
+            "Target food-cost percentage",
+            min_value=10,
+            max_value=80,
+            value=30
+        )
+
+        submit = st.form_submit_button(
+            "Calculate costs",
+            type="primary",
+            use_container_width=True
+        )
+
     if submit:
-        total = 0.0
-        valid = 0
-        for line in raw.splitlines():
+        if not raw.strip():
+            st.warning("Please enter your ingredient costs.")
+            return
+
+        items = []
+        errors = []
+
+        for line_number, line in enumerate(raw.splitlines(), start=1):
+            line = line.strip()
+
+            if not line:
+                continue
+
             try:
-                name, value = line.rsplit(",",1)
-                total += float(value.strip()); valid += 1
-            except Exception: pass
-        if valid == 0:
-            st.warning("Enter at least one valid line, for example: Rice, 150")
-        else:
-            portion = total/portions
-            selling = portion/(target_pct/100)
-            a,b,c = st.columns(3)
-            a.metric("Total ingredient cost", f"{total:,.2f}")
-            b.metric("Cost per portion", f"{portion:,.2f}")
-            c.metric("Indicative selling price", f"{selling:,.2f}")
-            st.caption("Currency is whatever currency you used for your inputs. This excludes labour, utilities, rent, packaging, tax and other overheads.")
+                name, value = line.rsplit(",", 1)
+                name = name.strip()
+                value = float(value.strip())
+
+                if not name:
+                    raise ValueError("Missing ingredient name")
+
+                if value < 0:
+                    raise ValueError("Cost cannot be negative")
+
+                items.append((name, value))
+
+            except ValueError:
+                errors.append(f"Line {line_number}: {line}")
+
+        if errors:
+            st.warning("Some entries could not be calculated:")
+            for error in errors:
+                st.write(f"• {error}")
+
+        if not items:
+            st.error("Please enter at least one valid ingredient and cost.")
+            return
+
+        total = sum(value for _, value in items)
+        portion = total / portions
+        selling = portion / (target_pct / 100)
+
+        st.divider()
+        st.subheader("📊 Ingredient cost breakdown")
+
+        for name, value in items:
+            st.write(f"**{name}** — {value:,.2f}")
+
+        st.divider()
+
+        a, b, c = st.columns(3)
+
+        a.metric("Total ingredient cost", f"{total:,.2f}")
+        b.metric("Cost per portion", f"{portion:,.2f}")
+        c.metric("Suggested selling price", f"{selling:,.2f}")
+
+        st.success("All valid ingredient costs have been calculated!")
+
+        st.info(
+            f"At a {target_pct}% food-cost target, your suggested "
+            f"selling price is {selling:,.2f} per portion."
+        )
+
+        st.caption(
+            "This is an indicative price. Labour, utilities, rent, "
+            "packaging, taxes and other overheads are excluded. "
+            "Use the same currency for all ingredient costs."
+        )
 
 def page_nutrition():
     st.header("🥗 AI Nutrition Estimator")
