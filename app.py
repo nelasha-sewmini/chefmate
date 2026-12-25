@@ -954,16 +954,100 @@ def page_cuisine():
         result = ask_gemini(f"Explain {topic.lower()} for {country}. Be culturally respectful, distinguish regional variation, explain unfamiliar ingredients and offer a beginner-friendly example.")
         show_ai_result(result, "cuisine", f"{country} {topic}")
 
+
 def page_saved():
     st.header("📚 Saved ChefMate Results")
-    rows = conn.execute("SELECT id,item_type,title,content,created_at FROM saved_items ORDER BY id DESC").fetchall()
+    st.write("Your personal collection of recipes, meal plans and cooking ideas.")
+
+    rows = conn.execute(
+        "SELECT id, item_type, title, content, created_at "
+        "FROM saved_items ORDER BY id DESC"
+    ).fetchall()
+
     if not rows:
         st.info("No saved results yet. Generate something and use its Save button.")
-    for rid,kind,title,content,created in rows:
-        with st.expander(f"{title} · {kind} · {created}"):
+        return
+
+    # Dashboard statistics
+    total = len(rows)
+    categories = sorted(set(row[1] for row in rows))
+
+    col1, col2 = st.columns(2)
+    col1.metric("Total Saved Results", total)
+    col2.metric("Categories", len(categories))
+
+    st.divider()
+
+    # Search
+    search = st.text_input(
+        "🔍 Search your saved results",
+        placeholder="Search recipes, meal plans, ingredients..."
+    )
+
+    # Category filter
+    selected_category = st.selectbox(
+        "Filter by category",
+        ["All Categories"] + categories
+    )
+
+    # Filter results
+    filtered_rows = []
+
+    for rid, kind, title, content, created in rows:
+        matches_search = (
+            search.lower() in title.lower()
+            or search.lower() in content.lower()
+        )
+
+        matches_category = (
+            selected_category == "All Categories"
+            or selected_category == kind
+        )
+
+        if matches_search and matches_category:
+            filtered_rows.append((rid, kind, title, content, created))
+
+    st.caption(f"Showing {len(filtered_rows)} of {total} saved results")
+
+    if not filtered_rows:
+        st.warning("No matching saved results found.")
+        return
+
+    # Display saved results
+    for rid, kind, title, content, created in filtered_rows:
+
+        with st.expander(f"📄 {title} · {kind} · {created}"):
+
             st.markdown(content)
-            if st.button("Delete", key=f"saved_del_{rid}"):
-                conn.execute("DELETE FROM saved_items WHERE id=?",(rid,)); conn.commit(); st.rerun()
+
+            st.divider()
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.download_button(
+                    "⬇️ Download",
+                    data=f"{title}\n\n{content}",
+                    file_name=f"chefmate_{rid}.txt",
+                    mime="text/plain",
+                    key=f"saved_download_{rid}",
+                    use_container_width=True
+                )
+
+            with col2:
+                if st.button(
+                    "🗑️ Delete",
+                    key=f"saved_del_{rid}",
+                    use_container_width=True
+                ):
+                    conn.execute(
+                        "DELETE FROM saved_items WHERE id=?",
+                        (rid,)
+                    )
+                    conn.commit()
+                    st.success("Saved result deleted.")
+                    st.rerun()
+
 
 PAGES = {
     "Home": page_home,
