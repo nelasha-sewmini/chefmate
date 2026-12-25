@@ -556,6 +556,55 @@ def page_assistant():
 
 def page_plating():
     st.header("🎨 AI Food Plating Designer")
+    st.write("Turn your dish into a beautifully presented food concept.")
+
+    with st.form("plating"):
+        dish = st.text_input("Dish name")
+
+        style = st.selectbox(
+            "Presentation style",
+            ["Fine dining", "Modern casual", "Rustic", "Minimalist", "Traditional"]
+        )
+
+        equipment = st.text_input(
+            "Available plate / garnish items (optional)"
+        )
+
+        submit = st.form_submit_button(
+            "Design my plating",
+            type="primary"
+        )
+
+    if submit and dish:
+        client = ai_client()
+
+        if client is None:
+            st.error("Please configure your Gemini API key in Streamlit Secrets.")
+            return
+
+        image_prompt = f"""
+        Create a photorealistic professional food photograph of {dish}.
+        Presentation style: {style}.
+        Available plate and garnish items: {equipment or 'Use suitable ingredients'}.
+        Show an elegant restaurant-quality plated dish.
+        Use beautiful lighting, realistic food textures and a clean background.
+        The food must look edible and professionally prepared.
+        """
+
+        with st.spinner("Creating your plating design..."):
+            result = ask_gemini(
+                f"""
+                Create a professional plating concept for {dish}.
+                Style: {style}.
+                Available items: {equipment or 'not specified'}.
+                Explain plate choice, food placement, height, colour balance,
+                sauce, garnish and step-by-step plating instructions.
+                """
+            )
+
+        if result:
+            show_ai_result(result, "plating", f"Plating {dish}")
+    st.header("🎨 AI Food Plating Designer")
     st.write(
         "Create a professional plating concept and generate "
         "a realistic image of your finished dish."
