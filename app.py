@@ -689,27 +689,34 @@ def page_nutrition():
         show_ai_result(result, "nutrition", "Nutrition estimate")
 
 
+
 def page_mealplan():
     st.header("📅 AI Meal Planner")
     st.write(
-        "Create a complete meal schedule with recipes, "
-        "preparation notes and a consolidated shopping list."
+        "Create personalized daily meal plans with recipes, "
+        "preparation instructions and a complete shopping list."
     )
 
     with st.form("mealplan"):
         days = st.selectbox("Plan length", [1, 3, 5, 7])
         people = st.number_input("Number of people", min_value=1, value=2)
-        budget = st.text_input("Total budget (optional)")
-        preference = st.text_input("Food preferences / restrictions")
+        budget = st.text_input(
+            "Total budget (optional)",
+            placeholder="e.g. LKR 15,000"
+        )
+        preference = st.text_input(
+            "Food preferences / restrictions",
+            placeholder="e.g. Sri Lankan meals, vegetarian, high protein"
+        )
 
         meals = st.multiselect(
-            "Meals",
+            "Meals to include",
             ["Breakfast", "Lunch", "Dinner", "Snacks"],
             default=["Breakfast", "Lunch", "Dinner"]
         )
 
         submit = st.form_submit_button(
-            "Create meal plan",
+            "Create complete meal plan",
             type="primary",
             use_container_width=True
         )
@@ -720,71 +727,124 @@ def page_mealplan():
             return
 
         meal_list = ", ".join(meals)
+        daily_results = []
 
-        prompt = f"""
-        You are a professional meal-planning chef and nutrition assistant.
+        st.subheader("🍽️ Your personalized meal plan")
+        progress = st.progress(0)
 
-        Create a COMPLETE {days}-DAY MEAL PLAN for {people} people.
+        for day in range(1, days + 1):
+            st.write(f"Preparing Day {day} of {days}...")
 
-        IMPORTANT REQUIREMENTS:
-        1. You MUST include exactly {days} days.
-        2. Label every day clearly: DAY 1, DAY 2, and so on,
-           ending at DAY {days}.
-        3. Include EVERY selected meal on EVERY day:
-           {meal_list}.
-        4. Do not skip days or meals.
-        5. Do not provide only one day's meals.
-        6. Give each meal a different suitable dish where practical.
-        7. Include ingredient quantities for {people} people.
-        8. Include brief preparation instructions for every meal.
-        9. Consider nutritional balance and variety.
-        10. Avoid repeating the same dishes unnecessarily.
+            prompt = f"""
+            You are a professional chef and meal-planning expert.
 
-        BUDGET:
-        {budget if budget else "No budget specified"}
+            Create DAY {day} of a {days}-day meal plan.
 
-        FOOD PREFERENCES AND RESTRICTIONS:
-        {preference if preference else "None specified"}
+            IMPORTANT:
+            - Plan meals for exactly {people} people.
+            - Include EVERY meal selected: {meal_list}.
+            - Include each selected meal exactly once.
+            - Do not add unselected meals.
+            - Give different dishes across the week where practical.
+            - Provide realistic ingredient quantities.
+            - Include clear preparation instructions for each dish.
+            - Consider nutritional balance and variety.
+            - Respect the user's dietary restrictions.
 
-        OUTPUT FORMAT:
+            Food preferences and restrictions:
+            {preference or "None specified"}
 
-        # DAY 1
-        ## Breakfast
-        Dish name:
-        Ingredients:
-        Preparation:
+            Total budget for the COMPLETE {days}-day plan:
+            {budget or "Not specified"}
 
-        ## Lunch
-        Dish name:
-        Ingredients:
-        Preparation:
+            Do not treat the total budget as a daily budget.
 
-        ## Dinner
-        Dish name:
-        Ingredients:
-        Preparation:
+            OUTPUT FORMAT:
 
-        Continue this structure for all {days} days and all selected meals.
+            # DAY {day}
 
-        At the end, include:
-        # CONSOLIDATED SHOPPING LIST
-        Organize all ingredients by category and provide quantities
-        for the complete plan.
+            For each selected meal, use:
 
-        Also include estimated budget information if sufficient
-        information is available. Clearly label estimates.
+            ## Meal name
+            **Dish:** Dish name
 
-        Finish with a reminder to verify allergens and dietary needs.
+            **Ingredients:**
+            - Ingredient and quantity
+
+            **Preparation:**
+            Numbered cooking instructions.
+
+            Provide complete details for this day only.
+            Do not create other days or a shopping list.
+            """
+
+            result = ask_gemini(prompt)
+
+            if not result:
+                st.error(
+                    f"Day {day} could not be generated. "
+                    "Please try again later."
+                )
+                return
+
+            daily_results.append(result)
+            progress.progress(day / days)
+
+        st.success(f"All {days} days have been generated!")
+
+        complete_plan = "\n\n---\n\n".join(daily_results)
+
+        st.markdown(complete_plan)
+
+        st.subheader("🛒 Creating your consolidated shopping list...")
+
+        shopping_prompt = f"""
+        You are an expert grocery and meal-planning assistant.
+
+        Create ONE consolidated shopping list for this complete meal plan.
+
+        Number of people: {people}
+        Number of days: {days}
+        Budget: {budget or "Not specified"}
+
+        MEAL PLAN:
+        {complete_plan}
+
+        REQUIREMENTS:
+        1. Include ingredients from EVERY day and EVERY meal.
+        2. Combine duplicate ingredients.
+        3. Add quantities together where possible.
+        4. Organize ingredients into grocery categories.
+        5. Do not include ingredients that are not in the meal plan.
+        6. Do not omit ingredients.
+        7. Provide a total estimated cost only if reasonable pricing
+           information is available.
+        8. Use the currency specified in the budget. If none is
+           specified, do not invent a currency or price.
+
+        Output a clearly organized consolidated shopping list.
         """
 
-        result = ask_gemini(prompt)
+        shopping_result = ask_gemini(shopping_prompt)
 
-        if result:
-            show_ai_result(
-                result,
-                "meal_plan",
-                f"{days}-day meal plan"
+        if shopping_result:
+            st.markdown("## 🛒 Consolidated Shopping List")
+            st.markdown(shopping_result)
+            complete_plan += (
+                "\n\n# CONSOLIDATED SHOPPING LIST\n\n"
+                + shopping_result
             )
+
+        st.caption(
+            "Please verify ingredient quantities, food allergies, "
+            "dietary restrictions and estimated prices before shopping."
+        )
+
+        show_ai_result(
+            complete_plan,
+            "meal_plan",
+            f"{days}-day meal plan"
+        )
 
 
 def page_inventory():
