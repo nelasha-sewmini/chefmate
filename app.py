@@ -992,4 +992,15 @@ st.sidebar.caption(
     "AI-generated nutrition, allergen and food-safety guidance "
     "must always be independently verified."
 )
+# DISPLAY SELECTED PAGE
+st.divider()
+
+PAGES[selected]()
+
+# FOOTER
+st.markdown("""
+<div class="small-footer">
+    © 2026 ChefMate AI · Cook smarter. Live better. 🍃
+</div>
+""", unsafe_allow_html=True)
 
