@@ -640,17 +640,25 @@ def page_plating():
         """
 
         try:
-            with st.spinner("👩‍🍳 Creating your plating concept..."):
-                description = ask_gemini(description_prompt)
-
-            if description:
-                st.subheader("📝 Professional Plating Concept")
-                st.markdown(description)
-                show_ai_result(
-                    description,
-                    "plating",
-                    f"Plating {dish}"
+            
+            with st.spinner("📸 Generating your food photograph..."):
+                image_response = client.interactions.create(
+                    model="gemini-3.1-flash-image",
+                    input=image_prompt,
+                    response_modalities=["IMAGE"],
+                    api_version="v1beta"
                 )
+
+            generated_image = image_response.output_image
+
+            if not generated_image or not generated_image.data:
+                st.error("No image was returned by Gemini.")
+                return
+
+            image_bytes = base64.b64decode(
+                generated_image.data
+            )
+
 
             st.divider()
 
