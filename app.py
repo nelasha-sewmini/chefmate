@@ -663,10 +663,19 @@ def page_plating():
             ):
                 description = ask_gemini(description_prompt)
 
-                image_response = client.interactions.create(
-                    model="gemini-nano-banana-3",
-                    input=image_prompt
-                )
+                
+image_response = client.interactions.create(
+    model="gemini-nano-banana-3",
+    input=image_prompt,
+    generation_config={
+        "thinking_level": "MINIMAL"
+    },
+    response_format={
+        "type": "image",
+        "image_size": "1K"
+    }
+)
+
 
                 generated_image = image_response.output_image
 
