@@ -437,20 +437,110 @@ def page_substitution():
         else: st.warning("Enter an ingredient.")
 
 def page_scaling():
+    import re
+
     st.header("⚖️ Recipe Scaling Calculator")
-    st.write("A precise quantity calculator for changing the number of servings.")
+    st.write(
+        "Adjust ingredient quantities automatically "
+        "for your desired number of servings."
+    )
+
     with st.form("scale_form"):
-        base = st.number_input("Original servings", min_value=1, value=4)
-        target = st.number_input("Desired servings", min_value=1, value=6)
-        ingredients = st.text_area("Ingredients and original quantities", placeholder="2 cups rice\n500 g chicken\n1 tbsp oil")
-        submit = st.form_submit_button("Calculate scaled recipe", type="primary")
+        col1, col2 = st.columns(2)
+
+        with col1:
+            base = st.number_input(
+                "Original servings",
+                min_value=1,
+                value=4
+            )
+
+        with col2:
+            target = st.number_input(
+                "Desired servings",
+                min_value=1,
+                value=6
+            )
+
+        ingredients = st.text_area(
+            "Ingredients and original quantities",
+            placeholder="2 cups rice\n500 g chicken\n1 tbsp oil\n0.5 tsp salt"
+        )
+
+        submit = st.form_submit_button(
+            "Calculate scaled recipe",
+            type="primary",
+            use_container_width=True
+        )
+
     if submit:
-        factor = target/base
-        st.metric("Scaling factor", f"{factor:.2f}×")
-        st.markdown("**Scaled quantities**")
+        if not ingredients.strip():
+            st.warning("Please enter your ingredients first.")
+            return
+
+        factor = target / base
+
+        st.divider()
+        st.subheader("Your scaled recipe")
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Original servings", int(base))
+        col2.metric("New servings", int(target))
+        col3.metric("Scaling factor", f"{factor:.2f}×")
+
+        st.markdown("### 🥘 Adjusted ingredients")
+
         for line in ingredients.splitlines():
-            if line.strip(): st.write(f"• {line.strip()}  →  **{factor:.2f} × original quantity**")
-        st.info("For best accuracy, enter numeric quantities and units. Cooking time, seasoning and pan size may not scale linearly.")
+            line = line.strip()
+
+            if not line:
+                continue
+
+            match = re.match(
+                r"^(\s*)(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)"
+                r"(\s+.*|.*)$",
+                line
+            )
+
+            if match:
+                quantity_text = match.group(2)
+                remainder = match.group(3)
+
+                try:
+                    if " " in quantity_text:
+                        whole, fraction = quantity_text.split()
+                        numerator, denominator = fraction.split("/")
+                        quantity = float(whole) + (
+                            float(numerator) / float(denominator)
+                        )
+                    elif "/" in quantity_text:
+                        numerator, denominator = quantity_text.split("/")
+                        quantity = float(numerator) / float(denominator)
+                    else:
+                        quantity = float(quantity_text)
+
+                    new_quantity = quantity * factor
+
+                    if new_quantity.is_integer():
+                        display = str(int(new_quantity))
+                    else:
+                        display = f"{new_quantity:.2f}".rstrip("0").rstrip(".")
+
+                    st.write(f"• {line}  →  **{display}{remainder}**")
+
+                except (ValueError, ZeroDivisionError):
+                    st.write(f"• {line}  →  Manual adjustment needed")
+            else:
+                st.write(f"• {line}  →  Manual adjustment needed")
+
+        st.success("Your ingredient quantities have been scaled!")
+
+        st.info(
+            "Note: Cooking time, seasoning, pan size and certain "
+            "ingredients may need manual adjustment. Mixed units "
+            "and complex quantity expressions should be checked."
+        )
+
 
 def page_assistant():
     st.header("👩‍🍳 AI Cooking Assistant")
