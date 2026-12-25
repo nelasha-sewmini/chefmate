@@ -554,16 +554,23 @@ def page_assistant():
 
 
 
+
 def page_plating():
     st.header("🎨 AI Food Plating Designer")
-    st.write("Turn your dish into a beautifully presented food concept.")
+    st.write("Create beautiful, professional plating concepts for your dishes.")
 
     with st.form("plating"):
         dish = st.text_input("Dish name")
 
         style = st.selectbox(
             "Presentation style",
-            ["Fine dining", "Modern casual", "Rustic", "Minimalist", "Traditional"]
+            [
+                "Fine dining",
+                "Modern casual",
+                "Rustic",
+                "Minimalist",
+                "Traditional"
+            ]
         )
 
         equipment = st.text_input(
@@ -576,182 +583,33 @@ def page_plating():
         )
 
     if submit and dish:
-        client = ai_client()
+        prompt = f"""
+        Create a professional food plating concept for {dish}.
 
-        if client is None:
-            st.error("Please configure your Gemini API key in Streamlit Secrets.")
-            return
+        Presentation style: {style}
+        Available plate and garnish items: {equipment or 'Not specified'}
 
-        image_prompt = f"""
-        Create a photorealistic professional food photograph of {dish}.
-        Presentation style: {style}.
-        Available plate and garnish items: {equipment or 'Use suitable ingredients'}.
-        Show an elegant restaurant-quality plated dish.
-        Use beautiful lighting, realistic food textures and a clean background.
-        The food must look edible and professionally prepared.
+        Include:
+        1. Recommended plate type and colour.
+        2. Food arrangement and positioning.
+        3. Height and visual balance.
+        4. Sauce placement.
+        5. Suitable edible garnishes.
+        6. Colour and texture balance.
+        7. Step-by-step plating instructions.
+
+        Make the design practical, elegant and suitable
+        for a professional restaurant presentation.
         """
 
         with st.spinner("Creating your plating design..."):
-            result = ask_gemini(
-                f"""
-                Create a professional plating concept for {dish}.
-                Style: {style}.
-                Available items: {equipment or 'not specified'}.
-                Explain plate choice, food placement, height, colour balance,
-                sauce, garnish and step-by-step plating instructions.
-                """
-            )
+            result = ask_gemini(prompt)
 
         if result:
-            show_ai_result(result, "plating", f"Plating {dish}")
-    st.header("🎨 AI Food Plating Designer")
-    st.write(
-        "Create a professional plating concept and generate "
-        "a realistic image of your finished dish."
-    )
-
-    with st.form("plating"):
-        dish = st.text_input(
-            "Dish name",
-            placeholder="e.g. Sri Lankan chicken kottu"
-        )
-
-        style = st.selectbox(
-            "Presentation style",
-            [
-                "Fine dining",
-                "Modern casual",
-                "Rustic",
-                "Minimalist",
-                "Traditional",
-                "Luxury restaurant"
-            ]
-        )
-
-        plate = st.selectbox(
-            "Plate style",
-            [
-                "White ceramic plate",
-                "Black luxury plate",
-                "Rustic ceramic plate",
-                "Modern artistic plate",
-                "Traditional serving dish"
-            ]
-        )
-
-        equipment = st.text_input(
-            "Available garnishes (optional)",
-            placeholder="Coriander, lime, chilli"
-        )
-
-        submit = st.form_submit_button(
-            "✨ Generate Plating Design",
-            type="primary",
-            use_container_width=True
-        )
-
-    if submit:
-        if not dish.strip():
-            st.warning("Please enter a dish name.")
-            return
-
-        client = ai_client()
-
-        if client is None:
-            st.error("Gemini API key is not configured.")
-            return
-
-        description_prompt = f"""
-        Act as a professional restaurant chef and food stylist.
-
-        Create a plating concept for {dish}.
-        Style: {style}
-        Plate: {plate}
-        Garnishes: {equipment or "Chef's choice"}
-
-        Explain plate arrangement, food positioning, colour balance,
-        sauce decoration, garnishes and step-by-step instructions.
-        """
-
-        image_prompt = f"""
-        Create a photorealistic professional restaurant food photograph
-        of {dish}, beautifully arranged on a {plate}.
-
-        Presentation: {style}.
-        Garnishes: {equipment or "appropriate fresh garnishes"}.
-
-        Show elegant food arrangement, attractive colours, realistic
-        textures, beautiful sauce decoration and professional lighting.
-        Use a slightly elevated 45-degree camera angle.
-
-        Generate an actual photograph, not an illustration.
-        No text, labels or watermarks.
-        """
-
-        try:
-            
-                    with st.spinner("📸 Generating your food photograph..."):
-            image_response = client.interactions.create(
-                model="gemini-3.1-flash-image",
-                input=image_prompt,
-                response_modalities=["IMAGE"],
-                api_version="v1beta"
-            )
-
-        generated_image = image_response.output_image
-
-        if not generated_image or not generated_image.data:
-            st.error("No image was returned by Gemini.")
-            return
-
-        image_bytes = base64.b64decode(generated_image.data)
-        st.image(image_bytes, caption=f"AI-generated plating design: {dish}", use_container_width=True)
-
-
-            st.divider()
-
-            with st.spinner("📸 Generating your food photograph..."):
-                
-image_response = client.interactions.create(
-    model="gemini-3.1-flash-image",
-    input=image_prompt,
-    response_modalities=["IMAGE"],
-    api_version="v1beta"
-)
-
-
-            generated_image = image_response.output_image
-
-            if not generated_image or not generated_image.data:
-                st.error("No image was returned by Gemini.")
-                return
-
-            image_bytes = base64.b64decode(
-                generated_image.data
-            )
-
-            st.success("Your plating design is ready!")
-
-            st.subheader("📸 Your AI-Generated Plate")
-
-            st.image(
-                BytesIO(image_bytes),
-                caption=f"ChefMate AI design: {dish}",
-                use_container_width=True
-            )
-
-            st.download_button(
-                "⬇️ Download Plating Image",
-                data=image_bytes,
-                file_name="chefmate_plating_design.png",
-                mime="image/png",
-                use_container_width=True
-            )
-
-        except Exception as exc:
-            st.error(f"Plating generation failed: {exc}")
-            st.info(
-                "Check your API key, image model access and API quota."
+            show_ai_result(
+                result,
+                "plating",
+                f"Plating {dish}"
             )
 
 
