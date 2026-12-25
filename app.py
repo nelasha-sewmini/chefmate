@@ -436,31 +436,21 @@ def page_substitution():
             show_ai_result(result, "substitution", f"Substitutes for {original}")
         else: st.warning("Enter an ingredient.")
 
+
 def page_scaling():
     import re
 
     st.header("⚖️ Recipe Scaling Calculator")
-    st.write(
-        "Adjust ingredient quantities automatically "
-        "for your desired number of servings."
-    )
+    st.write("Adjust ingredient quantities automatically for your desired servings.")
 
     with st.form("scale_form"):
         col1, col2 = st.columns(2)
 
         with col1:
-            base = st.number_input(
-                "Original servings",
-                min_value=1,
-                value=4
-            )
+            base = st.number_input("Original servings", min_value=1, value=4)
 
         with col2:
-            target = st.number_input(
-                "Desired servings",
-                min_value=1,
-                value=6
-            )
+            target = st.number_input("Desired servings", min_value=1, value=6)
 
         ingredients = st.text_area(
             "Ingredients and original quantities",
@@ -497,49 +487,48 @@ def page_scaling():
                 continue
 
             match = re.match(
-    r"^\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(.*)$",
-    line
-)
+                r"^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(.*)$",
+                line
+            )
 
-            if match:
-                quantity_text = match.group(1)
-remainder = " " + match.group(2) if match.group(2) else ""
+            if not match:
+                st.write(f"• {line} → Manual adjustment needed")
+                continue
 
-                try:
-                    if " " in quantity_text:
-                        whole, fraction = quantity_text.split()
-                        numerator, denominator = fraction.split("/")
-                        quantity = float(whole) + (
-                            float(numerator) / float(denominator)
-                        )
-                    elif "/" in quantity_text:
-                        numerator, denominator = quantity_text.split("/")
-                        quantity = float(numerator) / float(denominator)
-                    else:
-                        quantity = float(quantity_text)
+            quantity_text = match.group(1)
+            remainder = match.group(2)
 
-                    new_quantity = quantity * factor
+            try:
+                if " " in quantity_text:
+                    whole, fraction = quantity_text.split()
+                    numerator, denominator = fraction.split("/")
+                    quantity = float(whole) + float(numerator) / float(denominator)
 
-                    if new_quantity.is_integer():
-                        display = str(int(new_quantity))
-                    else:
-                        display = f"{new_quantity:.2f}".rstrip("0").rstrip(".")
+                elif "/" in quantity_text:
+                    numerator, denominator = quantity_text.split("/")
+                    quantity = float(numerator) / float(denominator)
 
-                    st.write(f"• {line}  →  **{display}{remainder}**")
+                else:
+                    quantity = float(quantity_text)
 
-                except (ValueError, ZeroDivisionError):
-                    st.write(f"• {line}  →  Manual adjustment needed")
-            else:
-                st.write(f"• {line}  →  Manual adjustment needed")
+                new_quantity = quantity * factor
+
+                if new_quantity.is_integer():
+                    display = str(int(new_quantity))
+                else:
+                    display = f"{new_quantity:.2f}".rstrip("0").rstrip(".")
+
+                st.write(f"• {line} → **{display} {remainder}**")
+
+            except (ValueError, ZeroDivisionError):
+                st.write(f"• {line} → Manual adjustment needed")
 
         st.success("Your ingredient quantities have been scaled!")
 
         st.info(
-            "Note: Cooking time, seasoning, pan size and certain "
-            "ingredients may need manual adjustment. Mixed units "
-            "and complex quantity expressions should be checked."
+            "Cooking time, seasoning and pan size may need manual adjustment. "
+            "Check complex quantities before cooking."
         )
-
 
 def page_assistant():
     st.header("👩‍🍳 AI Cooking Assistant")
