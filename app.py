@@ -18,27 +18,169 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+
 st.markdown("""
 <style>
-:root { --cm-green: #174c3c; --cm-cream: #f7f4eb; }
-.stApp { background: #fbfaf6; }
-[data-testid="stSidebar"] { background: #edf3ed; }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap');
+
+:root {
+    --cm-green: #174c3c;
+    --cm-dark: #10372d;
+    --cm-light: #edf3ed;
+    --cm-cream: #fbfaf6;
+    --cm-gold: #d4a85f;
+    --cm-text: #24352d;
+}
+
+.stApp {
+    background: var(--cm-cream);
+    color: var(--cm-text);
+    font-family: 'DM Sans', sans-serif;
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #e7f0e8, #f5f3e9);
+    border-right: 1px solid #dce5dc;
+}
+
+[data-testid="stSidebar"] h1 {
+    font-family: 'Playfair Display', serif;
+    color: var(--cm-green);
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    font-weight: 600;
+}
+
+h1, h2, h3 {
+    font-family: 'Playfair Display', serif !important;
+    color: var(--cm-green) !important;
+}
+
 .hero {
-  background: linear-gradient(120deg,#123d32,#28634e);
-  padding: 2.2rem 2.4rem; border-radius: 22px; color: white;
-  margin-bottom: 1.2rem;
+    background:
+      radial-gradient(circle at 90% 20%, #477c60 0%, transparent 35%),
+      linear-gradient(120deg, #10372d, #28634e);
+    padding: 3rem 2.7rem;
+    border-radius: 26px;
+    color: white;
+    margin-bottom: 2rem;
+    box-shadow: 0 12px 35px rgba(16, 55, 45, 0.15);
 }
-.hero h1 { color: white; font-size: clamp(2.2rem,5vw,3.6rem); margin:0; }
-.hero p { color:#e4eee8; font-size:1.08rem; max-width:760px; }
-.eyebrow { color:#c6dfcf; text-transform:uppercase; letter-spacing:.16em; font-size:.75rem; font-weight:700; }
+
+.hero h1 {
+    color: white !important;
+    font-family: 'Playfair Display', serif !important;
+    font-size: clamp(2.4rem, 5vw, 4rem);
+    line-height: 1.12;
+    margin: 0.7rem 0;
+}
+
+.hero p {
+    color: #e5eee6;
+    font-size: 1.08rem;
+    max-width: 720px;
+    line-height: 1.7;
+}
+
+.eyebrow {
+    color: #e1c58d;
+    text-transform: uppercase;
+    letter-spacing: .18em;
+    font-size: .75rem;
+    font-weight: 800;
+}
+
 .feature {
-  background:white; border:1px solid #e7e9e2; border-radius:16px;
-  padding:1rem 1.1rem; min-height:125px;
+    background: white;
+    border: 1px solid #e5e9df;
+    border-radius: 20px;
+    padding: 1.4rem;
+    min-height: 150px;
+    box-shadow: 0 5px 18px rgba(30, 60, 40, 0.045);
+    transition: transform .2s ease, box-shadow .2s ease;
 }
-.small-muted { color:#64746b; font-size:.9rem; }
-div.stButton > button[kind="primary"] { background:#1b5945; border-color:#1b5945; }
+
+.feature:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 25px rgba(30, 60, 40, 0.10);
+}
+
+.feature h3 {
+    font-family: 'DM Sans', sans-serif !important;
+    font-size: 1.05rem;
+    font-weight: 800;
+    margin-bottom: .6rem;
+}
+
+.small-muted {
+    color: #68776d;
+    font-size: .9rem;
+    line-height: 1.6;
+}
+
+div.stButton > button {
+    border-radius: 12px;
+    font-weight: 700;
+    min-height: 2.8rem;
+    transition: all .2s ease;
+}
+
+div.stButton > button[kind="primary"],
+div.stFormSubmitButton > button[kind="primary"] {
+    background: var(--cm-green);
+    border: 1px solid var(--cm-green);
+    color: white;
+}
+
+div.stButton > button[kind="primary"]:hover,
+div.stFormSubmitButton > button[kind="primary"]:hover {
+    background: var(--cm-dark);
+    border-color: var(--cm-dark);
+    transform: translateY(-2px);
+}
+
+div[data-testid="stForm"] {
+    background: white;
+    border: 1px solid #e5e9df;
+    padding: 1.5rem;
+    border-radius: 18px;
+    box-shadow: 0 5px 18px rgba(30, 60, 40, 0.04);
+}
+
+div[data-testid="stMetric"] {
+    background: white;
+    border: 1px solid #e5e9df;
+    padding: 1rem;
+    border-radius: 15px;
+}
+
+[data-testid="stExpander"] {
+    background: white;
+    border-radius: 14px;
+    border: 1px solid #e5e9df;
+}
+
+hr {
+    border-color: #e3e8df;
+}
+
+.small-footer {
+    color: #718077;
+    font-size: .85rem;
+    text-align: center;
+    padding: 1rem 0;
+}
+
+@media (max-width: 768px) {
+    .hero {
+        padding: 2rem 1.3rem;
+        border-radius: 18px;
+    }
+}
 </style>
 """, unsafe_allow_html=True)
+
 
 def db():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
