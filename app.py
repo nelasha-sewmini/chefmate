@@ -102,9 +102,12 @@ def save_item(item_type, title, content):
 def show_ai_result(result, kind, title):
     if result:
         st.markdown(result)
-        if st.button("💾 Save this result", key=f"save_{kind}_{title}"):
-            save_item(kind, title, result)
-            st.success("Saved in this app's local database.")
+        st.button(
+            "💾 Save this result",
+            key=f"save_{kind}_{title}",
+            on_click=save_item,
+            args=(kind, title, result),
+        )
 
 def page_home():
     st.markdown("""
