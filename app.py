@@ -502,8 +502,8 @@ def page_scaling():
 )
 
             if match:
-                quantity_text = match.group(2)
-                remainder = match.group(3)
+                quantity_text = match.group(1)
+remainder = " " + match.group(2) if match.group(2) else ""
 
                 try:
                     if " " in quantity_text:
