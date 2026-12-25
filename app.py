@@ -932,21 +932,64 @@ PAGES = {
     "Saved Results": page_saved,
 }
 
+
+# PREMIUM SIDEBAR
 st.sidebar.markdown("# 🍳 ChefMate AI")
-st.sidebar.caption("Smart cooking. Better kitchens.")
+st.sidebar.caption("YOUR INTELLIGENT KITCHEN COMPANION")
+
+st.sidebar.divider()
+
+st.sidebar.markdown("### Explore your kitchen")
+
 default_page = st.session_state.get("page", "Home")
 page_names = list(PAGES.keys())
-if default_page not in page_names: default_page = "Home"
-selected = st.sidebar.radio("Explore ChefMate", page_names, index=page_names.index(default_page))
-st.session_state.page = selected
-st.sidebar.divider()
-st.sidebar.caption("Powered by Google Gemini")
-if not get_api_key():
-    st.sidebar.warning("AI key not configured")
-else:
-    st.sidebar.success("AI connection key detected")
-st.sidebar.caption("Nutrition, allergen and food-safety outputs are guidance only and require verification.")
 
-PAGES[selected]()
-st.divider()
-st.caption("© ChefMate AI · An intelligent cooking and kitchen management platform")
+if default_page not in page_names:
+    default_page = "Home"
+
+selected = st.sidebar.radio(
+    "Navigation",
+    page_names,
+    index=page_names.index(default_page),
+    label_visibility="collapsed"
+)
+
+st.session_state.page = selected
+
+st.sidebar.divider()
+
+st.sidebar.markdown("### Kitchen status")
+
+if get_api_key():
+    st.sidebar.success("Gemini AI key detected")
+else:
+    st.sidebar.warning("Gemini API key not configured")
+
+saved_total = conn.execute(
+    "SELECT COUNT(*) FROM saved_items"
+).fetchone()[0]
+
+pantry_total = conn.execute(
+    "SELECT COUNT(*) FROM pantry"
+).fetchone()[0]
+
+st.sidebar.metric("Saved creations", saved_total)
+st.sidebar.metric("Pantry ingredients", pantry_total)
+
+st.sidebar.divider()
+
+st.sidebar.markdown("""
+<div style="text-align:center;padding:12px 4px;">
+    <div style="font-size:2rem;">🌿</div>
+    <strong style="color:#174c3c;">Cook smarter. Live better.</strong>
+    <p style="font-size:12px;color:#718077;">
+        Powered by Google Gemini
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+st.sidebar.caption(
+    "AI-generated nutrition, allergen and food-safety guidance "
+    "must always be independently verified."
+)
+
