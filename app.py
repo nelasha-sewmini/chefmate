@@ -657,11 +657,67 @@ def page_plating():
         Do not include words or watermarks.
         """
 
+        
         try:
             with st.spinner(
                 "👩‍🍳 ChefMate is designing your plate and creating its image..."
             ):
+                # Generate the written plating concept
                 description = ask_gemini(description_prompt)
+
+                # Generate the actual food image
+                image_response = client.interactions.create(
+                    model="gemini-3.1-flash-lite-image",
+                    input=image_prompt,
+                    response_modalities=["IMAGE"]
+                )
+
+                generated_image = image_response.output_image
+
+                if not generated_image or not generated_image.data:
+                    st.error("The image model did not return an image.")
+                    return
+
+                image_bytes = base64.b64decode(
+                    generated_image.data
+                )
+
+            st.success("Your plating design is ready!")
+
+            st.subheader("📝 Professional Plating Concept")
+
+            if description:
+                st.markdown(description)
+                show_ai_result(
+                    description,
+                    "plating",
+                    f"Plating {dish}"
+                )
+
+            st.divider()
+
+            st.subheader("📸 Your AI-Generated Plate")
+
+            st.image(
+                BytesIO(image_bytes),
+                caption=f"ChefMate AI plating design: {dish}",
+                use_container_width=True
+            )
+
+            st.download_button(
+                label="⬇️ Download Plating Image",
+                data=image_bytes,
+                file_name="chefmate_plating_design.png",
+                mime="image/png",
+                use_container_width=True
+            )
+
+        except Exception as exc:
+            st.error(f"Could not generate the plating design: {exc}")
+            st.info(
+                "Check your Gemini API key, model access and API quota."
+            )
+
 
                 
 image_response = client.interactions.create(
