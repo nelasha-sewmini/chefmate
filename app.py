@@ -497,10 +497,9 @@ def page_scaling():
                 continue
 
             match = re.match(
-                r"^(\s*)(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)"
-                r"(\s+.*|.*)$",
-                line
-            )
+    r"^\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(.*)$",
+    line
+)
 
             if match:
                 quantity_text = match.group(2)
