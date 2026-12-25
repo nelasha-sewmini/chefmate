@@ -655,11 +655,14 @@ def page_plating():
             st.divider()
 
             with st.spinner("📸 Generating your food photograph..."):
-                image_response = client.interactions.create(
-                    model="gemini-3.1-flash-image",
-                    input=image_prompt,
-                    response_modalities=["IMAGE"]
-                )
+                
+image_response = client.interactions.create(
+    model="gemini-3.1-flash-image",
+    input=image_prompt,
+    response_modalities=["IMAGE"],
+    api_version="v1beta"
+)
+
 
             generated_image = image_response.output_image
 
