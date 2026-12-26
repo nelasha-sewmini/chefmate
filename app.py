@@ -1318,15 +1318,18 @@ Answer the latest user message.
         st.caption("Your conversation stays in this active app session.")
 
 
-
-
-
 def page_plating():
     st.header("🎨 AI Food Plating Designer")
-    st.write("Create beautiful, professional plating concepts for your dishes.")
+    st.write(
+        "Transform your dishes into elegant restaurant-style "
+        "presentations with an AI-generated visual."
+    )
 
     with st.form("plating"):
-        dish = st.text_input("Dish name")
+        dish = st.text_input(
+            "Dish name",
+            placeholder="e.g. Chicken fried rice"
+        )
 
         style = st.selectbox(
             "Presentation style",
@@ -1339,8 +1342,25 @@ def page_plating():
             ]
         )
 
+        plate = st.selectbox(
+            "Plate style",
+            [
+                "Matte black porcelain",
+                "White ceramic",
+                "Deep bowl",
+                "Modern coupe plate",
+                "Rustic serving plate",
+                "Chef's choice"
+            ]
+        )
+
         equipment = st.text_input(
             "Available plate / garnish items (optional)"
+        )
+
+        create_image = st.checkbox(
+            "Generate an AI image of my plated dish",
+            value=True
         )
 
         submit = st.form_submit_button(
@@ -1348,12 +1368,18 @@ def page_plating():
             type="primary"
         )
 
-    if submit and dish:
+    if submit:
+        if not dish.strip():
+            st.warning("Please enter a dish name.")
+            return
+
         prompt = f"""
         Create a professional food plating concept for {dish}.
 
         Presentation style: {style}
-        Available plate and garnish items: {equipment or 'Not specified'}
+        Preferred plate: {plate}
+        Available plate and garnish items:
+        {equipment or 'Not specified'}
 
         Include:
         1. Recommended plate type and colour.
@@ -1368,7 +1394,9 @@ def page_plating():
         for a professional restaurant presentation.
         """
 
-        with st.spinner("Creating your plating design..."):
+        result = None
+
+        with st.spinner("Creating your professional plating concept..."):
             result = ask_gemini(prompt)
 
         if result:
@@ -1377,6 +1405,47 @@ def page_plating():
                 "plating",
                 f"Plating {dish}"
             )
+
+            if create_image:
+                image_prompt = f"""
+                Create a photorealistic, high-end professional food
+                photography image of {dish}.
+
+                Presentation style: {style}.
+                Plate: {plate}.
+                Garnishes and available equipment:
+                {equipment or 'Choose suitable professional garnishes'}.
+
+                Show the complete plated dish from a slightly elevated
+                three-quarter camera angle.
+
+                Use refined restaurant plating, beautiful food textures,
+                realistic ingredients, balanced composition, elegant
+                lighting and sophisticated styling.
+
+                The food must look appetizing, realistic and edible.
+                No text, labels, watermarks, menus or logos.
+                """
+
+                st.subheader("📸 Your AI-Generated Plating Image")
+
+                with st.spinner("Creating your food image..."):
+                    generated_image = generate_food_image(image_prompt)
+
+                if generated_image is not None:
+                    st.image(
+                        generated_image,
+                        caption=f"ChefMate AI plating design: {dish}",
+                        use_container_width=True
+                    )
+                else:
+                    st.info(
+                        "Your written plating concept is ready. "
+                        "The image service did not return an image."
+                    )
+
+
+
 
 
 def page_menu():
