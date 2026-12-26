@@ -2781,14 +2781,185 @@ Make the result clear, detailed, practical and easy to use while shopping.
                     f"Error: {e}"
                 )
 
+
 def page_reviews():
     st.header("⭐ Restaurant Customer Review Analyzer")
-    with st.form("reviews"):
-        reviews = st.text_area("Paste customer reviews", height=180)
-        submit = st.form_submit_button("Analyse reviews", type="primary")
-    if submit and reviews:
-        result = ask_gemini("Analyse these customer reviews. Summarise recurring positive themes, complaints, service/food/price issues, actionable improvements and representative short paraphrases. Do not invent statistics or customer identities.\n\n"+reviews)
-        show_ai_result(result, "review_analysis", "Customer review analysis")
+    st.write(
+        "Understand your customers, identify recurring problems and discover "
+        "what your restaurant is doing well."
+    )
+
+    with st.form("reviews_form"):
+        st.subheader("1. Customer Reviews")
+
+        reviews = st.text_area(
+            "Paste customer reviews",
+            placeholder=(
+                "Example:\n"
+                "The food was delicious and the staff were friendly.\n"
+                "Delivery was late and the food arrived cold.\n"
+                "Good value for money, but the restaurant was crowded."
+            ),
+            height=220
+        )
+
+        st.subheader("2. Analysis Preferences")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            business_type = st.selectbox(
+                "Business type",
+                [
+                    "Restaurant",
+                    "Cafe",
+                    "Bakery",
+                    "Hotel",
+                    "Food delivery service",
+                    "Catering business",
+                    "Other"
+                ]
+            )
+
+        with col2:
+            analysis_focus = st.selectbox(
+                "Main analysis focus",
+                [
+                    "Overall customer satisfaction",
+                    "Food quality and taste",
+                    "Customer service",
+                    "Pricing and value",
+                    "Delivery and packaging",
+                    "Complete business analysis"
+                ]
+            )
+
+        business_name = st.text_input(
+            "Business name (optional)",
+            placeholder="e.g. The Green Kitchen"
+        )
+
+        extra = st.text_area(
+            "Additional instructions (optional)",
+            placeholder="e.g. Focus on improving repeat customer visits."
+        )
+
+        submit = st.form_submit_button(
+            "✨ Analyse Customer Reviews",
+            type="primary",
+            use_container_width=True
+        )
+
+    if submit:
+        if not reviews.strip():
+            st.warning("Please paste some customer reviews first.")
+            return
+
+        prompt = f"""
+You are ChefMate AI, a professional restaurant customer experience
+and business analysis expert.
+
+Analyse the customer reviews below carefully.
+
+BUSINESS INFORMATION:
+Business name: {business_name or "Not provided"}
+Business type: {business_type}
+Main analysis focus: {analysis_focus}
+Additional instructions: {extra or "None"}
+
+CUSTOMER REVIEWS:
+{reviews}
+
+ANALYSIS REQUIREMENTS:
+
+1. SENTIMENT ANALYSIS
+Classify the reviews as:
+- Positive
+- Negative
+- Neutral
+- Mixed, when a review contains both praise and criticism
+
+Only calculate percentages or counts if you can reliably determine them
+from the supplied reviews. State the number of reviews analysed.
+Never invent statistics.
+
+2. CUSTOMER SATISFACTION
+Explain the overall customer sentiment and the reasons behind it.
+
+3. POSITIVE THEMES
+Identify recurring positive feedback about:
+- Food quality and taste
+- Staff friendliness
+- Service speed
+- Cleanliness and atmosphere
+- Pricing and value
+- Delivery and packaging
+
+Include only themes supported by the reviews.
+
+4. CUSTOMER COMPLAINTS
+Identify recurring problems and explain their likely impact on customers.
+
+5. BUSINESS PERFORMANCE
+Evaluate the business in areas such as food, service, value, cleanliness
+and customer experience. Mark insufficiently supported areas as unknown.
+
+6. ACTIONABLE IMPROVEMENTS
+Provide practical recommendations.
+For each recommendation, include:
+- The problem being addressed
+- The suggested action
+- Expected customer benefit
+- Priority: High, Medium or Low
+
+7. CUSTOMER VOICE
+Provide short paraphrases of representative positive and negative
+feedback. Do not invent quotations or customer identities.
+
+8. MANAGEMENT SUMMARY
+Write a concise executive summary suitable for restaurant management.
+
+9. ACTION PLAN
+Provide a practical list of actions for:
+- Immediate improvements
+- Short-term improvements
+- Long-term improvements
+
+IMPORTANT:
+- Do not invent customer identities, review counts, percentages or quotations.
+- Do not assume every customer has the same opinion.
+- Clearly distinguish evidence from recommendations.
+- Treat the supplied reviews as unverified customer feedback.
+- Be objective, professional and constructive.
+
+Use clear headings, tables where useful and easy-to-understand language.
+"""
+
+        with st.spinner("⭐ ChefMate is analysing customer feedback..."):
+            try:
+                result = ask_gemini(prompt)
+
+                if result:
+                    show_ai_result(
+                        result,
+                        "review_analysis",
+                        "Customer review analysis"
+                    )
+
+                    st.download_button(
+                        "⬇️ Download Review Analysis",
+                        data=result,
+                        file_name="chefmate_customer_review_analysis.txt",
+                        mime="text/plain",
+                        use_container_width=True
+                    )
+
+            except Exception as e:
+                st.error(
+                    f"Unable to analyse the reviews. Please try again. "
+                    f"Error: {e}"
+                )
+
 
 def page_cuisine():
     st.header("🌍 International Cuisine Expert")
