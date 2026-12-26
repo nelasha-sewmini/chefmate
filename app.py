@@ -1157,25 +1157,166 @@ def page_scaling():
         )
 
 
+
 def page_assistant():
-    st.header("👩‍🍳 AI Cooking Assistant")
-    st.write("Ask questions about techniques, ingredients, troubleshooting and cooking steps.")
-    if "chat" not in st.session_state: st.session_state.chat = []
-    for item in st.session_state.chat:
-        with st.chat_message(item["role"]): st.markdown(item["content"])
-    prompt = st.chat_input("Ask ChefMate a cooking question...")
-    if prompt:
-        st.session_state.chat.append({"role":"user","content":prompt})
-        with st.chat_message("user"): st.markdown(prompt)
-        history = "\n".join(f'{x["role"]}: {x["content"]}' for x in st.session_state.chat[-12:])
+    st.header("👨‍🍳 ChefMate AI Cooking Assistant")
+    st.write(
+        "Your personal kitchen companion for cooking advice, "
+        "recipe guidance, food preparation and troubleshooting."
+    )
+
+    if "chef_chat_history" not in st.session_state:
+        st.session_state.chef_chat_history = []
+
+    st.subheader("💬 Ask ChefMate")
+
+    # Quick question suggestions
+    st.caption("Try asking one of these questions:")
+
+    suggestions = [
+        "How do I make soft and fluffy rice?",
+        "Why is my curry too salty?",
+        "How can I make chicken more tender?",
+        "How do I prepare a traditional Sri Lankan curry?"
+    ]
+
+    cols = st.columns(2)
+
+    for index, suggestion in enumerate(suggestions):
+        with cols[index % 2]:
+            if st.button(
+                suggestion,
+                key=f"chef_suggestion_{index}",
+                use_container_width=True
+            ):
+                st.session_state.chef_chat_question = suggestion
+
+    st.divider()
+
+    # Display conversation history
+    for message in st.session_state.chef_chat_history:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    # Chat input
+    question = st.chat_input(
+        "Ask anything about cooking, ingredients or recipes..."
+    )
+
+    if not question:
+        question = st.session_state.pop(
+            "chef_chat_question",
+            None
+        )
+
+    if question:
+        st.session_state.chef_chat_history.append(
+            {
+                "role": "user",
+                "content": question
+            }
+        )
+
+        with st.chat_message("user"):
+            st.markdown(question)
+
+        # Build conversation context
+        conversation = []
+
+        for message in st.session_state.chef_chat_history[-10:]:
+            conversation.append(
+                f"{message['role'].upper()}: {message['content']}"
+            )
+
+        conversation_text = "\n\n".join(conversation)
+
+        prompt = f"""
+You are ChefMate AI, an expert professional chef,
+cooking instructor and friendly kitchen assistant.
+
+Your job is to help users cook confidently and safely.
+
+CONVERSATION:
+{conversation_text}
+
+INSTRUCTIONS:
+
+1. Answer the user's latest question directly.
+2. Remember relevant details from earlier messages.
+3. Give clear, practical, step-by-step instructions
+   when the user asks how to cook something.
+4. Explain cooking techniques in beginner-friendly language.
+5. Suggest ingredient alternatives when appropriate.
+6. Include approximate cooking times and temperatures
+   only when reliable and relevant.
+7. Consider Sri Lankan ingredients and cooking methods
+   where appropriate.
+8. Help troubleshoot common cooking problems.
+9. Explain why a cooking mistake may have happened
+   and how to correct it.
+10. Use clear headings and organized Markdown.
+11. Ask a brief clarification only when essential.
+
+FOOD SAFETY:
+- Give safe food handling and storage advice.
+- Do not recommend eating spoiled food.
+- Give reliable safe internal cooking temperatures
+  when relevant.
+- Never guarantee safety from appearance or smell alone.
+- Be careful with food allergies and cross-contamination.
+- Do not invent scientific or nutritional facts.
+
+STYLE:
+- Friendly, knowledgeable and encouraging.
+- Practical rather than unnecessarily complicated.
+- Use ingredient quantities and numbered instructions
+  where useful.
+- Adapt explanations to the user's experience level.
+
+Answer the latest user message.
+"""
+
         with st.chat_message("assistant"):
-            with st.spinner("Thinking..."):
-                answer = ask_gemini("You are ChefMate, a helpful and careful cooking assistant. Give practical, clear instructions. Be cautious with food safety, allergies and cooking temperatures. Conversation:\n"+history)
-            if answer:
-                st.markdown(answer)
-                st.session_state.chat.append({"role":"assistant","content":answer})
-    if st.button("Clear conversation"):
-        st.session_state.chat = []; st.rerun()
+            with st.spinner("👨‍🍳 ChefMate is thinking..."):
+                result = ask_gemini(prompt)
+
+            if result:
+                st.markdown(result)
+
+                st.session_state.chef_chat_history.append(
+                    {
+                        "role": "assistant",
+                        "content": result
+                    }
+                )
+
+                if st.button(
+                    "💾 Save this cooking advice",
+                    key=f"save_chef_chat_{len(st.session_state.chef_chat_history)}"
+                ):
+                    save_item(
+                        "cooking_assistant",
+                        "ChefMate Cooking Advice",
+                        f"Question:\n{question}\n\nAnswer:\n{result}"
+                    )
+                    st.success("Cooking advice saved successfully!")
+
+    st.divider()
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if st.button(
+            "🗑️ Clear conversation",
+            use_container_width=True
+        ):
+            st.session_state.chef_chat_history = []
+            st.session_state.pop("chef_chat_question", None)
+            st.rerun()
+
+    with col2:
+        st.caption("Your conversation stays in this active app session.")
+
 
 
 
