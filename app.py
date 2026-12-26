@@ -1702,22 +1702,45 @@ def page_cost():
         items = []
         errors = []
 
+        
+        import re
+        import math
+
+        items = []
+        errors = []
+
         for line_number, line in enumerate(raw.splitlines(), start=1):
             line = line.strip()
 
             if not line:
                 continue
 
+            # Ignore common headings
+            if line.lower() in [
+                "ingredient cost (lkr)",
+                "ingredient costs",
+                "ingredient cost",
+                "ingredients",
+                "ingredient"
+            ]:
+                continue
+
             try:
-                name, value = line.rsplit(",", 1)
-                name = name.strip()
-                value = float(value.strip())
+                # Accept: Chicken, 800
+                # Accept: Chicken 800
+                match = re.match(
+                    r"^(.+?)(?:\s*,\s*|\s+)(\d+(?:\.\d+)?)$",
+                    line
+                )
 
-                if not name:
-                    raise ValueError()
+                if not match:
+                    raise ValueError("Invalid format")
 
-                if value < 0 or not __import__("math").isfinite(value):
-                    raise ValueError()
+                name = match.group(1).strip()
+                value = float(match.group(2))
+
+                if not name or value < 0 or not math.isfinite(value):
+                    raise ValueError("Invalid ingredient cost")
 
                 items.append((name, value))
 
@@ -1730,7 +1753,9 @@ def page_cost():
                 st.write(f"• {error}")
 
         if not items:
-            st.error("Please enter at least one valid ingredient and cost.")
+            st.error(
+                "Please enter at least one valid ingredient and cost."
+            )
             return
 
         ingredient_total = sum(value for _, value in items)
