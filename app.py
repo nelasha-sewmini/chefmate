@@ -1423,20 +1423,192 @@ def page_plating():
             )
 
 
-
-
 def page_menu():
-    st.header("🍽️ Restaurant Menu Generator")
+    st.header("🍽️ AI Restaurant Menu Generator")
+    st.write(
+        "Create attractive, commercially thoughtful restaurant menus "
+        "designed around your cuisine, customers and budget."
+    )
+
     with st.form("menu"):
-        restaurant = st.text_input("Restaurant concept/name")
-        cuisine = st.selectbox("Cuisine type", ["Sri Lankan","Fusion","Italian","Indian","Chinese","Japanese","International","Other"])
-        audience = st.text_input("Target customers")
-        budget = st.text_input("Target price range (optional)")
-        count = st.slider("Number of menu items", 5, 30, 12)
-        submit = st.form_submit_button("Generate restaurant menu", type="primary")
+        st.subheader("Restaurant information")
+
+        restaurant = st.text_input(
+            "Restaurant name",
+            placeholder="e.g. The Green Table"
+        )
+
+        concept = st.selectbox(
+            "Restaurant concept",
+            [
+                "Fine dining",
+                "Casual dining",
+                "Family restaurant",
+                "Cafe and bistro",
+                "Fast casual",
+                "Street food",
+                "Hotel restaurant",
+                "Cloud kitchen"
+            ]
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            cuisine = st.selectbox(
+                "Cuisine type",
+                [
+                    "Sri Lankan",
+                    "Fusion",
+                    "Italian",
+                    "Indian",
+                    "Chinese",
+                    "Japanese",
+                    "Thai",
+                    "Mediterranean",
+                    "International",
+                    "Other"
+                ]
+            )
+
+        with col2:
+            audience = st.selectbox(
+                "Target customers",
+                [
+                    "General customers",
+                    "Families",
+                    "Young professionals",
+                    "Tourists",
+                    "Premium customers",
+                    "Students",
+                    "Health-conscious customers"
+                ]
+            )
+
+        st.subheader("Menu preferences")
+
+        col3, col4 = st.columns(2)
+
+        with col3:
+            menu_type = st.selectbox(
+                "Menu type",
+                [
+                    "Full restaurant menu",
+                    "Breakfast menu",
+                    "Lunch menu",
+                    "Dinner menu",
+                    "Cafe menu",
+                    "Dessert menu",
+                    "Beverage menu",
+                    "Special occasion menu"
+                ]
+            )
+
+        with col4:
+            count = st.slider(
+                "Number of menu items",
+                min_value=5,
+                max_value=30,
+                value=15
+            )
+
+        budget = st.text_input(
+            "Target price range",
+            placeholder="e.g. LKR 500–2,000 or budget-friendly"
+        )
+
+        dietary = st.multiselect(
+            "Dietary options to include",
+            [
+                "Vegetarian",
+                "Vegan",
+                "Gluten-free",
+                "Dairy-free",
+                "High-protein",
+                "Low-carb",
+                "Halal-friendly"
+            ]
+        )
+
+        include_drinks = st.checkbox(
+            "Include beverages",
+            value=True
+        )
+
+        extra = st.text_area(
+            "Additional instructions (optional)",
+            placeholder="e.g. Include Sri Lankan local ingredients, "
+                        "seasonal dishes and signature specialties."
+        )
+
+        submit = st.form_submit_button(
+            "✨ Generate professional menu",
+            type="primary"
+        )
+
     if submit:
-        result = ask_gemini(f"Design a coherent professional {cuisine} restaurant menu for {restaurant or 'a new restaurant'}. Target customers: {audience or 'general'}. Price range: {budget or 'not specified'}. Include {count} items grouped into categories, short descriptions, suggested prices only if enough context is available (otherwise mark as placeholders), and vegetarian indicators. Do not invent verified costs.")
-        show_ai_result(result, "menu", f"{restaurant or cuisine} menu")
+        prompt = f"""
+        Act as an experienced restaurant consultant,
+        executive chef and professional menu developer.
+
+        Create a complete, attractive restaurant menu.
+
+        RESTAURANT DETAILS
+        Restaurant: {restaurant or 'New restaurant'}
+        Concept: {concept}
+        Cuisine: {cuisine}
+        Target customers: {audience}
+        Menu type: {menu_type}
+        Target price range: {budget or 'Not specified'}
+        Number of menu items: {count}
+        Dietary options: {', '.join(dietary) if dietary else 'No specific requirement'}
+        Include beverages: {include_drinks}
+        Additional instructions: {extra or 'None'}
+
+        MENU REQUIREMENTS
+
+        1. Create a professional restaurant menu title.
+        2. Organize dishes into suitable categories.
+        3. Include the requested number of food menu items.
+        4. Give every dish an attractive name.
+        5. Write appealing but concise descriptions.
+        6. Identify vegetarian, vegan and other dietary options
+           only when the ingredients genuinely qualify.
+        7. Include allergen warnings where relevant.
+        8. Recommend signature dishes.
+        9. Include beverages if requested.
+        10. Suggest appropriate menu organization and presentation.
+
+        PRICING
+        - Only suggest indicative prices when sufficient location
+          and budget context is available.
+        - Do not claim suggested prices are verified market prices.
+        - If pricing information is insufficient, use
+          "Price to be determined" instead of inventing prices.
+
+        CHEF AND BUSINESS RECOMMENDATIONS
+        Finish with:
+        - Three recommended signature dishes.
+        - A brief explanation of menu balance.
+        - Suggestions for profitable menu combinations.
+        - Ingredients that can be shared between dishes
+          to reduce waste.
+
+        Make the result polished, realistic and commercially useful.
+        """
+
+        with st.spinner("Developing your restaurant menu..."):
+            result = ask_gemini(prompt)
+
+        if result:
+            show_ai_result(
+                result,
+                "menu",
+                f"{restaurant or cuisine} restaurant menu"
+            )
+
+
+
 
 
 def page_cost():
