@@ -1608,37 +1608,88 @@ def page_menu():
             )
 
 
-
-
-
 def page_cost():
-    st.header("💰 Food Cost & Selling Price Calculator")
+    st.header("💰 Food Cost & Profitability Calculator")
     st.write(
-        "Calculate total recipe costs, cost per portion "
-        "and an indicative selling price."
+        "Calculate recipe costs, portion costs, selling prices "
+        "and estimated restaurant profitability."
     )
 
     with st.form("cost"):
+        st.subheader("1. Ingredient costs")
+
         raw = st.text_area(
-            "Ingredient costs (one per line: ingredient, cost)",
-            placeholder="Chicken, 800\nRice, 150\nVegetables, 250\nCoconut milk, 200"
+            "Enter ingredient and total recipe cost (one per line)",
+            placeholder=(
+                "Chicken, 800\n"
+                "Rice, 150\n"
+                "Vegetables, 250\n"
+                "Coconut milk, 200"
+            ),
+            height=160
         )
 
-        portions = st.number_input(
-            "Number of portions",
-            min_value=1,
-            value=4
+        currency = st.selectbox(
+            "Currency",
+            ["LKR", "USD", "EUR", "GBP", "INR"]
         )
 
-        target_pct = st.slider(
-            "Target food-cost percentage",
-            min_value=10,
-            max_value=80,
-            value=30
-        )
+        st.subheader("2. Recipe information")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            portions = st.number_input(
+                "Number of portions",
+                min_value=1,
+                max_value=10000,
+                value=4
+            )
+
+        with col2:
+            target_pct = st.slider(
+                "Target food-cost percentage",
+                min_value=10,
+                max_value=80,
+                value=30
+            )
+
+        st.subheader("3. Additional costs")
+
+        col3, col4 = st.columns(2)
+
+        with col3:
+            labour = st.number_input(
+                "Labour cost per recipe",
+                min_value=0.0,
+                value=0.0,
+                step=50.0
+            )
+
+            packaging = st.number_input(
+                "Packaging cost per portion",
+                min_value=0.0,
+                value=0.0,
+                step=10.0
+            )
+
+        with col4:
+            overhead = st.number_input(
+                "Other overhead cost per recipe",
+                min_value=0.0,
+                value=0.0,
+                step=50.0
+            )
+
+            selling_input = st.number_input(
+                "Actual selling price per portion (optional)",
+                min_value=0.0,
+                value=0.0,
+                step=50.0
+            )
 
         submit = st.form_submit_button(
-            "Calculate costs",
+            "📊 Analyze food costs",
             type="primary",
             use_container_width=True
         )
@@ -1663,10 +1714,10 @@ def page_cost():
                 value = float(value.strip())
 
                 if not name:
-                    raise ValueError("Missing ingredient name")
+                    raise ValueError()
 
-                if value < 0:
-                    raise ValueError("Cost cannot be negative")
+                if value < 0 or not __import__("math").isfinite(value):
+                    raise ValueError()
 
                 items.append((name, value))
 
@@ -1674,7 +1725,7 @@ def page_cost():
                 errors.append(f"Line {line_number}: {line}")
 
         if errors:
-            st.warning("Some entries could not be calculated:")
+            st.warning("These entries could not be calculated:")
             for error in errors:
                 st.write(f"• {error}")
 
@@ -1682,36 +1733,191 @@ def page_cost():
             st.error("Please enter at least one valid ingredient and cost.")
             return
 
-        total = sum(value for _, value in items)
-        portion = total / portions
-        selling = portion / (target_pct / 100)
+        ingredient_total = sum(value for _, value in items)
+        packaging_total = packaging * portions
+
+        additional_total = labour + overhead + packaging_total
+
+        recipe_total = ingredient_total + labour + overhead
+        full_total = recipe_total + packaging_total
+
+        ingredient_per_portion = ingredient_total / portions
+        full_cost_per_portion = full_total / portions
+
+        suggested_price = (
+            ingredient_per_portion / (target_pct / 100)
+        )
+
+        full_cost_suggested_price = (
+            full_cost_per_portion / (target_pct / 100)
+        )
+
+        st.session_state["latest_cost_report"] = {
+            "currency": currency,
+            "items": items,
+            "portions": portions,
+            "ingredient_total": ingredient_total,
+            "recipe_total": recipe_total,
+            "full_total": full_total,
+            "cost_per_portion": full_cost_per_portion,
+            "target_pct": target_pct,
+            "suggested_price": suggested_price,
+            "full_cost_suggested_price": full_cost_suggested_price,
+            "labour": labour,
+            "overhead": overhead,
+            "packaging": packaging,
+            "actual_price": selling_input
+        }
 
         st.divider()
-        st.subheader("📊 Ingredient cost breakdown")
+        st.subheader("📋 Ingredient breakdown")
 
-        for name, value in items:
-            st.write(f"**{name}** — {value:,.2f}")
+        import pandas as pd
+
+        cost_data = pd.DataFrame(
+            [
+                {
+                    "Ingredient": name,
+                    f"Cost ({currency})": value
+                }
+                for name, value in items
+            ]
+        )
+
+        st.dataframe(
+            cost_data,
+            use_container_width=True,
+            hide_index=True
+        )
 
         st.divider()
+        st.subheader("📊 Cost summary")
 
-        a, b, c = st.columns(3)
+        col1, col2, col3 = st.columns(3)
 
-        a.metric("Total ingredient cost", f"{total:,.2f}")
-        b.metric("Cost per portion", f"{portion:,.2f}")
-        c.metric("Suggested selling price", f"{selling:,.2f}")
+        col1.metric(
+            "Ingredient cost",
+            f"{currency} {ingredient_total:,.2f}"
+        )
 
-        st.success("All valid ingredient costs have been calculated!")
+        col2.metric(
+            "Total recipe cost",
+            f"{currency} {recipe_total:,.2f}"
+        )
 
-        st.info(
-            f"At a {target_pct}% food-cost target, your suggested "
-            f"selling price is {selling:,.2f} per portion."
+        col3.metric(
+            "Full cost per portion",
+            f"{currency} {full_cost_per_portion:,.2f}"
+        )
+
+        st.subheader("💵 Selling price recommendations")
+
+        col4, col5 = st.columns(2)
+
+        col4.metric(
+            "Price at ingredient target",
+            f"{currency} {suggested_price:,.2f}"
+        )
+
+        col5.metric(
+            "Price including entered costs",
+            f"{currency} {full_cost_suggested_price:,.2f}"
         )
 
         st.caption(
-            "This is an indicative price. Labour, utilities, rent, "
-            "packaging, taxes and other overheads are excluded. "
-            "Use the same currency for all ingredient costs."
+            "The first price uses ingredient cost only. "
+            "The second uses ingredient, labour, overhead and packaging costs."
         )
+
+        if selling_input > 0:
+            actual_profit = selling_input - full_cost_per_portion
+
+            actual_margin = (
+                actual_profit / selling_input * 100
+            )
+
+            actual_food_cost = (
+                ingredient_per_portion / selling_input * 100
+            )
+
+            st.divider()
+            st.subheader("📈 Actual selling price analysis")
+
+            a, b, c = st.columns(3)
+
+            a.metric(
+                "Gross profit per portion",
+                f"{currency} {actual_profit:,.2f}"
+            )
+
+            b.metric(
+                "Gross margin",
+                f"{actual_margin:.1f}%"
+            )
+
+            c.metric(
+                "Ingredient food cost",
+                f"{actual_food_cost:.1f}%"
+            )
+
+            if actual_profit < 0:
+                st.error(
+                    "Your selling price is below the entered full cost."
+                )
+            elif actual_food_cost <= target_pct:
+                st.success(
+                    "Your ingredient food-cost percentage meets "
+                    "your target."
+                )
+            else:
+                st.warning(
+                    "Your ingredient food-cost percentage is above "
+                    "your target. Consider reviewing your recipe "
+                    "costs or selling price."
+                )
+
+        st.divider()
+        st.subheader("📥 Download costing report")
+
+        report_lines = [
+            "CHEFMATE AI - FOOD COST REPORT",
+            f"Currency: {currency}",
+            f"Number of portions: {portions}",
+            "",
+            "INGREDIENT BREAKDOWN"
+        ]
+
+        for name, value in items:
+            report_lines.append(
+                f"{name}: {currency} {value:,.2f}"
+            )
+
+        report_lines.extend([
+            "",
+            f"Ingredient total: {currency} {ingredient_total:,.2f}",
+            f"Recipe cost: {currency} {recipe_total:,.2f}",
+            f"Full recipe cost: {currency} {full_total:,.2f}",
+            f"Full cost per portion: {currency} {full_cost_per_portion:,.2f}",
+            f"Target food cost: {target_pct}%",
+            f"Suggested price (ingredient target): {currency} {suggested_price:,.2f}",
+            f"Suggested price (full cost target): {currency} {full_cost_suggested_price:,.2f}",
+            "",
+            "Note: Estimates exclude any costs not entered."
+        ])
+
+        st.download_button(
+            "⬇️ Download costing report",
+            data="\n".join(report_lines),
+            file_name="chefmate_food_cost_report.txt",
+            mime="text/plain",
+            use_container_width=True
+        )
+
+        st.success("Your food cost analysis is complete!")
+
+
+
+
 
 def page_nutrition():
     st.header("🥗 AI Nutrition Estimator")
