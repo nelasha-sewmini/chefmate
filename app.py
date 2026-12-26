@@ -1941,19 +1941,182 @@ def page_cost():
         st.success("Your food cost analysis is complete!")
 
 
-
-
-
 def page_nutrition():
-    st.header("🥗 AI Nutrition Estimator")
-    st.warning("Nutrition values are approximate estimates, not laboratory analysis or medical advice.")
+    st.header("🥗 AI Nutrition Analyzer")
+    st.write(
+        "Explore estimated nutritional values, macronutrients "
+        "and dietary balance for your recipes."
+    )
+
+    st.warning(
+        "Nutrition values are AI-generated estimates, not "
+        "laboratory measurements or medical advice."
+    )
+
     with st.form("nutrition"):
-        ingredients = st.text_area("Ingredients with quantities", placeholder="100 g rice\n150 g chicken breast\n1 tbsp olive oil")
-        servings = st.number_input("Servings", min_value=1, value=2)
-        submit = st.form_submit_button("Estimate nutrition", type="primary")
-    if submit and ingredients:
-        result = ask_gemini(f"Estimate calories, protein, carbohydrates, fat and fibre for this recipe: {ingredients}. Number of servings: {servings}. State assumptions, estimate per full recipe and per serving, and explain uncertainty. Do not present as exact medical nutrition data.")
-        show_ai_result(result, "nutrition", "Nutrition estimate")
+        st.subheader("Recipe information")
+
+        recipe_name = st.text_input(
+            "Recipe or dish name",
+            placeholder="e.g. Chicken and vegetable fried rice"
+        )
+
+        ingredients = st.text_area(
+            "Ingredients with quantities",
+            placeholder=(
+                "200 g cooked rice\n"
+                "150 g chicken breast\n"
+                "100 g mixed vegetables\n"
+                "1 tbsp olive oil\n"
+                "1 egg"
+            ),
+            height=180
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            servings = st.number_input(
+                "Number of servings",
+                min_value=1,
+                max_value=100,
+                value=2
+            )
+
+        with col2:
+            cooking_method = st.selectbox(
+                "Cooking method",
+                [
+                    "Boiled",
+                    "Steamed",
+                    "Grilled",
+                    "Baked",
+                    "Stir-fried",
+                    "Deep-fried",
+                    "Raw / No cooking",
+                    "Other"
+                ]
+            )
+
+        st.subheader("Dietary analysis")
+
+        dietary_goals = st.multiselect(
+            "Dietary preferences or goals",
+            [
+                "Balanced nutrition",
+                "High protein",
+                "Weight management",
+                "Low sodium",
+                "Low sugar",
+                "High fibre",
+                "Vegetarian",
+                "Vegan",
+                "Gluten-free",
+                "Dairy-free"
+            ]
+        )
+
+        extra = st.text_area(
+            "Additional information (optional)",
+            placeholder=(
+                "e.g. Skinless chicken, reduced salt, "
+                "no added sugar..."
+            )
+        )
+
+        submit = st.form_submit_button(
+            "🔍 Analyze nutrition",
+            type="primary",
+            use_container_width=True
+        )
+
+    if submit:
+        if not ingredients.strip():
+            st.warning("Please enter your recipe ingredients.")
+            return
+
+        prompt = f"""
+        Act as a professional nutrition analyst and food science expert.
+
+        Analyze the nutritional composition of this recipe.
+
+        Recipe: {recipe_name or 'Unnamed recipe'}
+
+        Ingredients and quantities:
+        {ingredients}
+
+        Servings: {servings}
+        Cooking method: {cooking_method}
+
+        Dietary preferences:
+        {', '.join(dietary_goals) if dietary_goals else 'No specific goals'}
+
+        Additional information:
+        {extra or 'None'}
+
+        Provide a detailed nutritional report with these sections:
+
+        1. RECIPE OVERVIEW
+        - Brief description of the recipe.
+        - Important nutritional characteristics.
+
+        2. TOTAL RECIPE NUTRITION
+        Estimate:
+        - Total calories (kcal).
+        - Protein (g).
+        - Carbohydrates (g).
+        - Total fat (g).
+        - Saturated fat (g), if reasonably estimable.
+        - Fibre (g).
+        - Total sugars (g).
+        - Sodium (mg).
+
+        3. NUTRITION PER SERVING
+        Provide the same nutritional estimates for one serving.
+
+        4. MACRONUTRIENT BALANCE
+        Explain the contribution of protein, carbohydrates and fats.
+
+        5. MICRONUTRIENTS
+        Identify likely sources of vitamins and minerals.
+        Do not invent exact micronutrient values.
+
+        6. DIETARY SUITABILITY
+        Assess the requested dietary preferences.
+        Clearly identify ingredients that may make the recipe unsuitable.
+
+        7. NUTRITION IMPROVEMENTS
+        Give practical suggestions to improve nutritional balance
+        without unnecessarily changing the dish.
+
+        8. IMPORTANT LIMITATIONS
+        Explain assumptions, uncertain ingredient quantities,
+        cooking losses and the effect of portion sizes.
+
+        IMPORTANT:
+        - Show estimates, not falsely precise measurements.
+        - Distinguish total recipe values from per-serving values.
+        - Do not invent missing ingredient quantities.
+        - Flag ambiguous quantities.
+        - Do not diagnose medical conditions or prescribe diets.
+        - Do not claim that a recipe is allergen-free without
+          checking ingredients and cross-contact risks.
+        """
+
+        with st.spinner("Analyzing recipe nutrition..."):
+            result = ask_gemini(prompt)
+
+        if result:
+            show_ai_result(
+                result,
+                "nutrition",
+                f"Nutrition analysis - {recipe_name or 'Recipe'}"
+            )
+
+
+
+
+
 
 
 
