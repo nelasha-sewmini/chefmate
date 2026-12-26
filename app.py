@@ -721,19 +721,189 @@ IMPORTANT:
             )
 
 
+
 def page_substitution():
-    st.header("🔁 Ingredient Substitution")
-    with st.form("sub_form"):
-        original = st.text_input("Ingredient to replace")
-        reason = st.selectbox("Why do you need a substitute?", ["Unavailable","Allergy or intolerance","Lower cost","Vegetarian or vegan","Different flavour"])
-        dish = st.text_input("What are you cooking?")
-        submit = st.form_submit_button("Find substitutes", type="primary")
+    st.header("🔄 AI Ingredient Substitution")
+    st.write(
+        "Find practical alternatives for missing ingredients, "
+        "dietary needs and creative cooking."
+    )
+
+    with st.form("substitution_form"):
+        st.subheader("Tell ChefMate what you need")
+
+        ingredient = st.text_input(
+            "Ingredient to replace",
+            placeholder="e.g. Butter, eggs, coconut milk"
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            quantity = st.text_input(
+                "Original quantity",
+                placeholder="e.g. 100 g, 1 cup, 2 tablespoons"
+            )
+
+            recipe_type = st.selectbox(
+                "Type of recipe",
+                [
+                    "General cooking",
+                    "Baking",
+                    "Dessert",
+                    "Curry",
+                    "Sauce",
+                    "Soup",
+                    "Salad",
+                    "Other"
+                ]
+            )
+
+        with col2:
+            reason = st.selectbox(
+                "Reason for substitution",
+                [
+                    "Ingredient unavailable",
+                    "Food allergy",
+                    "Dietary preference",
+                    "Health-conscious choice",
+                    "Lower-cost alternative",
+                    "Different flavour",
+                    "Other"
+                ]
+            )
+
+            servings = st.number_input(
+                "Number of servings",
+                min_value=1,
+                max_value=30,
+                value=2
+            )
+
+        dietary = st.text_input(
+            "Dietary restrictions or allergies",
+            placeholder="e.g. vegan, dairy-free, peanut allergy"
+        )
+
+        available = st.text_area(
+            "Ingredients available in your kitchen (optional)",
+            placeholder="e.g. coconut milk, yoghurt, olive oil, bananas"
+        )
+
+        extra = st.text_area(
+            "Additional information (optional)",
+            placeholder="e.g. This is for a chocolate cake..."
+        )
+
+        submit = st.form_submit_button(
+            "✨ Find the best substitutes",
+            type="primary",
+            use_container_width=True
+        )
+
     if submit:
-        if original.strip():
-            with st.spinner("Finding alternatives..."):
-                result = ask_gemini(f"Suggest substitutes for {original} in {dish or 'a general recipe'}. Reason: {reason}. Give 3-5 options, quantities/equivalences, how taste/texture changes, and warnings. If allergy-related, clearly warn about cross-contact and label verification; do not guarantee safety.")
-            show_ai_result(result, "substitution", f"Substitutes for {original}")
-        else: st.warning("Enter an ingredient.")
+        if not ingredient.strip():
+            st.warning("Please enter the ingredient you want to replace.")
+            return
+
+        prompt = f"""
+You are ChefMate AI, an expert professional chef,
+food scientist and ingredient substitution specialist.
+
+Find suitable substitutes for the following ingredient.
+
+ORIGINAL INGREDIENT:
+{ingredient}
+
+ORIGINAL QUANTITY:
+{quantity or "Not specified"}
+
+RECIPE TYPE:
+{recipe_type}
+
+REASON FOR SUBSTITUTION:
+{reason}
+
+NUMBER OF SERVINGS:
+{servings}
+
+DIETARY RESTRICTIONS AND ALLERGIES:
+{dietary or "None specified"}
+
+AVAILABLE INGREDIENTS:
+{available or "Not specified"}
+
+ADDITIONAL INFORMATION:
+{extra or "None specified"}
+
+YOUR TASK:
+
+Recommend the best practical substitutes.
+
+Use this output structure:
+
+# 1. Best Replacement
+Identify the most suitable substitute and explain why.
+
+# 2. Alternative Substitutes
+Recommend up to five alternatives where appropriate.
+
+For each alternative provide:
+- Ingredient name.
+- Replacement quantity.
+- Taste differences.
+- Texture differences.
+- How it affects the final dish.
+- Whether any preparation changes are needed.
+
+# 3. Quantity Conversion
+Explain the replacement ratio clearly.
+
+If the original quantity is supplied, calculate
+the suggested quantity for that recipe.
+Do not invent an original quantity if one is missing.
+
+# 4. Best Choice for This Recipe
+Explain which alternative works best for {recipe_type}.
+
+# 5. Budget-Friendly Options
+Suggest affordable alternatives where practical.
+Prefer commonly available Sri Lankan ingredients
+when appropriate.
+
+# 6. Cooking Adjustments
+Explain any changes to cooking time, temperature,
+moisture or mixing technique that may be necessary.
+
+# 7. Allergy and Dietary Safety
+Clearly identify relevant allergens.
+Do not describe an alternative as allergy-safe without
+checking ingredients, labels and cross-contamination.
+Avoid recommending the restricted ingredient.
+
+IMPORTANT:
+- Substitutes must be realistic and practical.
+- Explain when a substitute will change the final result.
+- Do not assume every substitute works in every recipe.
+- Keep measurements clear.
+- Do not invent nutritional or cost figures.
+- Use professional, organized Markdown.
+"""
+
+        with st.spinner(
+            "👨‍🍳 ChefMate is finding the best ingredient alternatives..."
+        ):
+            result = ask_gemini(prompt)
+
+        if result:
+            st.success("Your ingredient substitutions are ready!")
+
+            show_ai_result(
+                result,
+                "substitution",
+                f"Substitutes for {ingredient.strip()}"
+            )
+
 
 
 def page_scaling():
