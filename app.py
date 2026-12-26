@@ -390,26 +390,142 @@ def page_home():
     )
 
 
+
 def page_recipe():
-    st.header("🥘 AI Recipe Generator")
-    st.write("Create a recipe around the ingredients, cuisine, budget and time you have.")
+    st.header("🥘 AI Recipe Studio")
+    st.write(
+        "Transform your ingredients into delicious, personalized recipes."
+    )
+
     with st.form("recipe_form"):
-        ingredients = st.text_area("Available ingredients", placeholder="e.g. chicken, rice, onions, tomatoes, coconut milk")
-        cuisine = st.selectbox("Cuisine", ["Any","Sri Lankan","Indian","Italian","Chinese","Japanese","Thai","Mexican","Mediterranean","French"])
-        budget = st.text_input("Budget (optional)", placeholder="e.g. LKR 1500")
-        minutes = st.slider("Maximum cooking time", 10, 180, 45)
-        diet = st.text_input("Dietary needs or allergies (optional)")
-        submitted = st.form_submit_button("✨ Generate recipe", type="primary")
+        st.subheader("Your recipe preferences")
+
+        ingredients = st.text_area(
+            "🥬 Available ingredients",
+            placeholder="e.g. chicken, rice, onions, tomatoes, coconut milk"
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            cuisine = st.selectbox(
+                "🌍 Cuisine",
+                [
+                    "Any", "Sri Lankan", "Indian", "Italian",
+                    "Chinese", "Japanese", "Thai", "Mexican",
+                    "Mediterranean", "French"
+                ]
+            )
+
+            difficulty = st.selectbox(
+                "👩‍🍳 Cooking difficulty",
+                ["Easy", "Medium", "Advanced"]
+            )
+
+            servings = st.number_input(
+                "🍽️ Number of servings",
+                min_value=1,
+                max_value=30,
+                value=2
+            )
+
+        with col2:
+            cooking_method = st.selectbox(
+                "🔥 Cooking method",
+                [
+                    "Any method",
+                    "Stovetop",
+                    "Oven",
+                    "Air fryer",
+                    "Grilling",
+                    "Steaming",
+                    "No-cook"
+                ]
+            )
+
+            minutes = st.slider(
+                "⏱️ Maximum cooking time",
+                10, 180, 45
+            )
+
+            budget = st.text_input(
+                "💰 Budget (optional)",
+                placeholder="e.g. LKR 1500"
+            )
+
+        diet = st.text_input(
+            "🥗 Dietary requirements or allergies",
+            placeholder="e.g. vegetarian, dairy-free, peanut allergy"
+        )
+
+        extra = st.text_area(
+            "✨ Additional preferences (optional)",
+            placeholder="e.g. spicy, high protein, less oil..."
+        )
+
+        submitted = st.form_submit_button(
+            "✨ Create my personalized recipe",
+            type="primary",
+            use_container_width=True
+        )
+
     if submitted:
         if not ingredients.strip():
-            st.warning("Enter at least one ingredient.")
-        else:
-            prompt = f"""Act as a careful professional chef. Create one practical recipe using these available ingredients: {ingredients}.
-Cuisine: {cuisine}. Budget: {budget or 'not specified'}. Maximum time: {minutes} minutes. Dietary needs/allergies: {diet or 'not specified'}.
-Return: recipe title, short description, prep/cook/total time, servings, ingredients with quantities, numbered method, chef tips, possible allergens, and substitutions. Do not claim an allergy-safe result unless ingredients and cross-contamination are verified. Use clear Markdown."""
-            with st.spinner("ChefMate is creating your recipe..."):
-                result = ask_gemini(prompt)
-            show_ai_result(result, "recipe", "Generated recipe")
+            st.warning("Please enter at least one ingredient.")
+            return
+
+        prompt = f"""
+        You are ChefMate AI, an expert professional chef.
+
+        Create one original, practical and delicious recipe.
+
+        AVAILABLE INGREDIENTS:
+        {ingredients}
+
+        CUISINE: {cuisine}
+        DIFFICULTY: {difficulty}
+        SERVINGS: Exactly {servings} people
+        COOKING METHOD: {cooking_method}
+        MAXIMUM COOKING TIME: {minutes} minutes
+        BUDGET: {budget or 'Not specified'}
+        DIETARY REQUIREMENTS / ALLERGIES: {diet or 'Not specified'}
+        ADDITIONAL PREFERENCES: {extra or 'None'}
+
+        RECIPE REQUIREMENTS:
+
+        1. Create a suitable and attractive recipe title.
+        2. Explain the dish in a short introduction.
+        3. Give preparation, cooking and total time.
+        4. State the difficulty level.
+        5. Provide exact ingredient quantities for {servings} people.
+        6. Clearly identify ingredients that must be purchased.
+        7. Give numbered, detailed cooking instructions.
+        8. Include professional chef tips.
+        9. Suggest suitable substitutions.
+        10. Mention likely allergens.
+        11. Include serving and presentation suggestions.
+
+        Keep the recipe practical and respect the cooking method
+        and maximum time as closely as possible.
+
+        Do not claim that a recipe is allergy-safe without
+        verifying ingredient labels and cross-contamination risks.
+
+        Use attractive, well-organized Markdown.
+        """
+
+        with st.spinner("👨‍🍳 ChefMate is creating your recipe..."):
+            result = ask_gemini(prompt)
+
+        if result:
+            st.success("Your personalized recipe is ready!")
+
+            show_ai_result(
+                result,
+                "recipe",
+                "Personalized recipe"
+            )
+
 
 def page_recognition():
     st.header("📷 Food & Ingredient Recognition")
