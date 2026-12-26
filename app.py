@@ -2782,11 +2782,12 @@ Make the result clear, detailed, practical and easy to use while shopping.
                 )
 
 
+
 def page_reviews():
     st.header("⭐ Restaurant Customer Review Analyzer")
     st.write(
-        "Understand your customers, identify recurring problems and discover "
-        "what your restaurant is doing well."
+        "Analyse customer feedback, estimate restaurant ratings and "
+        "discover opportunities to improve customer satisfaction."
     )
 
     with st.form("reviews_form"):
@@ -2795,15 +2796,14 @@ def page_reviews():
         reviews = st.text_area(
             "Paste customer reviews",
             placeholder=(
-                "Example:\n"
-                "The food was delicious and the staff were friendly.\n"
-                "Delivery was late and the food arrived cold.\n"
-                "Good value for money, but the restaurant was crowded."
+                "1. The food was delicious and the staff were friendly.\n"
+                "2. Delivery was late and the food arrived cold.\n"
+                "3. Excellent atmosphere and good value for money."
             ),
             height=220
         )
 
-        st.subheader("2. Analysis Preferences")
+        st.subheader("2. Business Information")
 
         col1, col2 = st.columns(2)
 
@@ -2823,119 +2823,148 @@ def page_reviews():
 
         with col2:
             analysis_focus = st.selectbox(
-                "Main analysis focus",
+                "Analysis focus",
                 [
-                    "Overall customer satisfaction",
+                    "Complete business analysis",
                     "Food quality and taste",
                     "Customer service",
                     "Pricing and value",
-                    "Delivery and packaging",
-                    "Complete business analysis"
+                    "Delivery and packaging"
                 ]
             )
 
         business_name = st.text_input(
             "Business name (optional)",
-            placeholder="e.g. The Green Kitchen"
+            placeholder="e.g. Green Kitchen"
         )
 
         extra = st.text_area(
             "Additional instructions (optional)",
-            placeholder="e.g. Focus on improving repeat customer visits."
+            placeholder="e.g. Focus on improving customer loyalty."
         )
 
         submit = st.form_submit_button(
-            "✨ Analyse Customer Reviews",
+            "✨ Analyse Reviews & Generate Star Ratings",
             type="primary",
             use_container_width=True
         )
 
     if submit:
         if not reviews.strip():
-            st.warning("Please paste some customer reviews first.")
+            st.warning("Please enter customer reviews first.")
             return
 
         prompt = f"""
-You are ChefMate AI, a professional restaurant customer experience
-and business analysis expert.
+You are ChefMate AI, a professional restaurant review analyst.
 
-Analyse the customer reviews below carefully.
+Analyse the following customer reviews.
 
-BUSINESS INFORMATION:
-Business name: {business_name or "Not provided"}
-Business type: {business_type}
-Main analysis focus: {analysis_focus}
+BUSINESS:
+Name: {business_name or "Not provided"}
+Type: {business_type}
+Analysis focus: {analysis_focus}
 Additional instructions: {extra or "None"}
 
 CUSTOMER REVIEWS:
 {reviews}
 
-ANALYSIS REQUIREMENTS:
+Create a detailed report with the following sections.
 
-1. SENTIMENT ANALYSIS
-Classify the reviews as:
-- Positive
-- Negative
-- Neutral
-- Mixed, when a review contains both praise and criticism
+# 1. OVERALL RESTAURANT STAR RATING
 
-Only calculate percentages or counts if you can reliably determine them
-from the supplied reviews. State the number of reviews analysed.
-Never invent statistics.
+Estimate an overall customer satisfaction rating out of 5 stars.
 
-2. CUSTOMER SATISFACTION
-Explain the overall customer sentiment and the reasons behind it.
+Use this exact format:
 
-3. POSITIVE THEMES
-Identify recurring positive feedback about:
+OVERALL RATING: 4.2/5
+STAR DISPLAY: ★★★★☆
+RATING LABEL: Very Good
+RATING CONFIDENCE: High / Medium / Low
+
+The example above is only a format example. Calculate the actual
+rating from the supplied reviews.
+
+Do not treat this estimate as an actual customer-submitted rating.
+
+# 2. CATEGORY STAR RATINGS
+
+Estimate ratings from 1 to 5 for:
+
 - Food quality and taste
-- Staff friendliness
-- Service speed
+- Customer service
 - Cleanliness and atmosphere
-- Pricing and value
+- Pricing and value for money
 - Delivery and packaging
 
-Include only themes supported by the reviews.
+For every category provide:
+- Rating out of 5
+- Star display
+- Short explanation based on the reviews
 
-4. CUSTOMER COMPLAINTS
-Identify recurring problems and explain their likely impact on customers.
+If there is insufficient evidence for a category, write
+"Insufficient information" instead of inventing a rating.
 
-5. BUSINESS PERFORMANCE
-Evaluate the business in areas such as food, service, value, cleanliness
-and customer experience. Mark insufficiently supported areas as unknown.
+# 3. CUSTOMER SENTIMENT
 
-6. ACTIONABLE IMPROVEMENTS
-Provide practical recommendations.
-For each recommendation, include:
-- The problem being addressed
-- The suggested action
-- Expected customer benefit
+Classify reviews as:
+- Positive
+- Neutral
+- Negative
+- Mixed
+
+Calculate counts and percentages only from reviews that can
+reasonably be separated and classified.
+
+Make sure percentages are consistent with the number of reviews.
+
+# 4. RATING BREAKDOWN
+
+Explain the main reasons behind the overall rating.
+
+Identify the strongest and weakest areas of the business.
+
+# 5. POSITIVE CUSTOMER FEEDBACK
+
+Identify recurring compliments about food, service, atmosphere,
+pricing and delivery.
+
+# 6. CUSTOMER COMPLAINTS
+
+Identify recurring problems and explain their impact.
+
+# 7. BUSINESS IMPROVEMENT RECOMMENDATIONS
+
+Give practical recommendations with:
+- Problem
+- Suggested solution
+- Expected benefit
 - Priority: High, Medium or Low
 
-7. CUSTOMER VOICE
-Provide short paraphrases of representative positive and negative
-feedback. Do not invent quotations or customer identities.
+# 8. MANAGEMENT SUMMARY
 
-8. MANAGEMENT SUMMARY
-Write a concise executive summary suitable for restaurant management.
+Provide a concise professional business performance summary.
 
-9. ACTION PLAN
-Provide a practical list of actions for:
-- Immediate improvements
+# 9. ACTION PLAN
+
+Separate recommendations into:
+- Immediate actions
 - Short-term improvements
 - Long-term improvements
 
-IMPORTANT:
-- Do not invent customer identities, review counts, percentages or quotations.
-- Do not assume every customer has the same opinion.
-- Clearly distinguish evidence from recommendations.
-- Treat the supplied reviews as unverified customer feedback.
-- Be objective, professional and constructive.
+IMPORTANT RULES:
 
-Use clear headings, tables where useful and easy-to-understand language.
+- Never invent actual customer star ratings.
+- Clearly label all calculated ratings as AI estimates.
+- Do not invent review counts, percentages or customer identities.
+- Do not assign ratings to categories without sufficient evidence.
+- Do not assume every customer has the same opinion.
+- Explain uncertainty where necessary.
+- Use a professional, objective and constructive tone.
+
+Keep the report organised, readable and suitable for restaurant managers.
 """
 
-        with st.spinner("⭐ ChefMate is analysing customer feedback..."):
+        with st.spinner("⭐ ChefMate is analysing customer reviews..."):
             try:
                 result = ask_gemini(prompt)
 
@@ -2949,15 +2978,14 @@ Use clear headings, tables where useful and easy-to-understand language.
                     st.download_button(
                         "⬇️ Download Review Analysis",
                         data=result,
-                        file_name="chefmate_customer_review_analysis.txt",
+                        file_name="chefmate_star_rating_analysis.txt",
                         mime="text/plain",
                         use_container_width=True
                     )
 
             except Exception as e:
                 st.error(
-                    f"Unable to analyse the reviews. Please try again. "
-                    f"Error: {e}"
+                    f"Unable to analyse reviews. Please try again. Error: {e}"
                 )
 
 
