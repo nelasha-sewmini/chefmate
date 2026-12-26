@@ -527,18 +527,199 @@ def page_recipe():
             )
 
 
+
 def page_recognition():
-    st.header("📷 Food & Ingredient Recognition")
-    st.write("Upload a clear photograph. AI will describe what it can recognise and suggest ways to use it.")
-    uploaded = st.file_uploader("Upload a food or ingredient photo", type=["jpg","jpeg","png","webp"])
-    mode = st.radio("What should ChefMate analyse?", ["Identify ingredients","Identify a prepared dish","Both"], horizontal=True)
-    if uploaded:
-        st.image(uploaded, caption="Uploaded image", use_container_width=True)
-        if st.button("🔍 Analyse image", type="primary"):
-            prompt = f"""Analyse this image for: {mode}. List only visual observations and likely identifications, with confidence (high/medium/low). Mention uncertainty and do not invent ingredients that cannot be seen. Suggest 3 suitable dish ideas. If it is prepared food, describe likely components but do not assert exact ingredients or allergen safety."""
-            with st.spinner("Analysing image..."):
-                result = ask_gemini(prompt, uploaded)
-            show_ai_result(result, "image_analysis", "Image analysis")
+    st.header("🥑 AI Food & Ingredient Recognition")
+    st.write(
+        "Upload a food photo and let ChefMate AI identify "
+        "ingredients, understand dishes and suggest cooking ideas."
+    )
+
+    st.subheader("📸 Upload your food image")
+
+    uploaded = st.file_uploader(
+        "Choose a food or ingredient photo",
+        type=["jpg", "jpeg", "png", "webp"],
+        help="Upload a clear, well-lit image for better identification."
+    )
+
+    if uploaded is None:
+        st.info(
+            "Upload a photo of vegetables, fruits, spices, "
+            "raw ingredients or a prepared dish to get started."
+        )
+
+        st.markdown("### What ChefMate can help identify")
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            st.write("🥕 **Ingredients**")
+            st.caption("Vegetables, fruits and herbs")
+
+        with col2:
+            st.write("🍛 **Prepared dishes**")
+            st.caption("Meals and possible components")
+
+        with col3:
+            st.write("🧂 **Food items**")
+            st.caption("Spices, grains and other foods")
+
+        return
+
+    st.image(
+        uploaded,
+        caption="Your uploaded food image",
+        use_container_width=True
+    )
+
+    st.divider()
+    st.subheader("🔍 Choose your analysis")
+
+    mode = st.radio(
+        "What would you like ChefMate to identify?",
+        [
+            "Identify ingredients",
+            "Identify a prepared dish",
+            "Both"
+        ],
+        horizontal=False
+    )
+
+    extra = st.text_area(
+        "Additional question (optional)",
+        placeholder=(
+            "e.g. How can I cook these ingredients? "
+            "How should I store them?"
+        )
+    )
+
+    analyse = st.button(
+        "🔍 Analyse my food image",
+        type="primary",
+        use_container_width=True
+    )
+
+    if analyse:
+        if mode == "Identify ingredients":
+            analysis_focus = """
+            Identify the visible food ingredients.
+
+            For each likely ingredient:
+            - Common name.
+            - Possible alternative names.
+            - Visible characteristics.
+            - Confidence level: High, Medium or Low.
+            - Approximate quantity only if visually reasonable.
+
+            Do not invent ingredients that cannot be seen.
+            """
+
+        elif mode == "Identify a prepared dish":
+            analysis_focus = """
+            Identify the likely prepared dish.
+
+            Include:
+            - Likely dish name.
+            - Cuisine or regional origin, if recognizable.
+            - Visible ingredients and components.
+            - Cooking method, if reasonably identifiable.
+            - Appearance, texture and presentation.
+            - Confidence level and uncertainties.
+
+            Do not claim exact ingredients or cooking methods
+            when they cannot be determined from the image.
+            """
+
+        else:
+            analysis_focus = """
+            Identify both the visible ingredients and any
+            prepared dishes.
+
+            Explain:
+            - Likely food and ingredient names.
+            - Visible characteristics.
+            - Possible dish components.
+            - Confidence level for each identification.
+            - Any uncertainty in the analysis.
+            """
+
+        prompt = f"""
+You are ChefMate AI, a professional chef and food
+identification assistant.
+
+Carefully analyse the uploaded food photograph.
+
+ANALYSIS TYPE:
+{mode}
+
+ANALYSIS INSTRUCTIONS:
+{analysis_focus}
+
+ADDITIONAL USER QUESTION:
+{extra or "No additional question."}
+
+PROVIDE THE RESULTS IN THIS FORMAT:
+
+# 1. Food Image Overview
+Describe what is visibly present in the image.
+
+# 2. Food and Ingredient Identification
+List the likely food items and their confidence levels.
+Clearly distinguish visual observations from guesses.
+
+# 3. Estimated Quantities
+Provide approximate quantities only when the image
+allows a reasonable visual estimate.
+Explain that exact weights cannot be determined from
+a photograph alone.
+
+# 4. Freshness and Appearance
+Describe visible signs of freshness or deterioration,
+if any.
+Do not declare food safe or unsafe based only on an image.
+Explain that smell, storage history and physical inspection
+may also be necessary.
+
+# 5. Suggested Recipes
+Suggest three practical dishes based on the ingredients
+that can actually be identified.
+List any additional ingredients required.
+
+# 6. Storage Recommendations
+Give general storage suggestions for the identified foods.
+Mention that storage requirements depend on food type
+and its condition.
+
+# 7. Preparation Tips
+Suggest suitable washing, cutting, preparation or cooking
+methods where relevant.
+
+# 8. Answer to the Additional Question
+Answer the user's question if one was provided.
+
+IMPORTANT:
+- Never invent unseen ingredients.
+- Clearly communicate uncertainty.
+- Do not claim allergy safety.
+- Do not guarantee food freshness or food safety.
+- Use clear, professional and organized Markdown.
+- Make the recommendations practical.
+"""
+
+        with st.spinner(
+            "👨‍🍳 ChefMate is carefully analysing your image..."
+        ):
+            result = ask_gemini(prompt, uploaded)
+
+        if result:
+            st.success("Food image analysis completed!")
+
+            show_ai_result(
+                result,
+                "image_analysis",
+                "Food image analysis"
+            )
+
 
 def page_substitution():
     st.header("🔁 Ingredient Substitution")
