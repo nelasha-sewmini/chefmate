@@ -2591,15 +2591,195 @@ def page_inventory():
             "Smart pantry recipe suggestions"
         )
 
+
 def page_shopping():
     st.header("🛒 AI Shopping List Generator")
-    with st.form("shopping"):
-        recipes = st.text_area("Recipes or menu items", placeholder="Chicken curry, rice, dhal...")
-        people = st.number_input("Number of people", min_value=1, value=4)
-        submit = st.form_submit_button("Generate shopping list", type="primary")
-    if submit and recipes:
-        result = ask_gemini(f"Create a consolidated shopping list for {people} people based on: {recipes}. Group by produce, protein, dairy, pantry and other. Combine duplicates, provide estimated quantities and mark uncertain amounts.")
-        show_ai_result(result, "shopping_list", "Shopping list")
+    st.write(
+        "Create an organised shopping list from your recipes or weekly meal plan. "
+        "ChefMate combines duplicate ingredients and estimates the quantities needed."
+    )
+
+    with st.form("shopping_form"):
+        st.subheader("1. Your meals")
+
+        recipes = st.text_area(
+            "Enter your recipes or menu items",
+            placeholder=(
+                "Chicken curry\n"
+                "Rice\n"
+                "Dhal curry\n"
+                "Vegetable salad\n"
+                "Fish ambul thiyal"
+            ),
+            height=160
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            people = st.number_input(
+                "Number of people",
+                min_value=1,
+                max_value=100,
+                value=4,
+                step=1
+            )
+
+        with col2:
+            days = st.number_input(
+                "Number of days",
+                min_value=1,
+                max_value=30,
+                value=3,
+                step=1
+            )
+
+        st.subheader("2. Shopping preferences")
+
+        col3, col4 = st.columns(2)
+
+        with col3:
+            budget = st.selectbox(
+                "Budget",
+                ["Economical", "Moderate", "Flexible", "No specific budget"]
+            )
+
+        with col4:
+            cuisine = st.selectbox(
+                "Cuisine preference",
+                [
+                    "Sri Lankan",
+                    "Indian",
+                    "Western",
+                    "Asian",
+                    "Mixed cuisine",
+                    "No preference"
+                ]
+            )
+
+        dietary = st.text_input(
+            "Dietary requirements or allergies",
+            placeholder="e.g. Vegetarian, lactose-free, peanut allergy"
+        )
+
+        available = st.text_area(
+            "Ingredients already available (optional)",
+            placeholder="e.g. Rice, salt, pepper, cooking oil"
+        )
+
+        extra = st.text_area(
+            "Additional instructions (optional)",
+            placeholder="e.g. Include household essentials, avoid expensive ingredients"
+        )
+
+        submit = st.form_submit_button(
+            "✨ Generate My Shopping List",
+            type="primary",
+            use_container_width=True
+        )
+
+    if submit:
+        if not recipes.strip():
+            st.warning("Please enter at least one recipe or menu item.")
+            return
+
+        prompt = f"""
+You are ChefMate AI, an expert kitchen and grocery planning assistant.
+
+Create a complete, practical and consolidated shopping list.
+
+MEAL PLAN:
+{recipes}
+
+NUMBER OF PEOPLE: {people}
+NUMBER OF DAYS: {days}
+BUDGET: {budget}
+CUISINE: {cuisine}
+DIETARY REQUIREMENTS AND ALLERGIES: {dietary or "Not specified"}
+ALREADY AVAILABLE: {available or "Not specified"}
+ADDITIONAL INSTRUCTIONS: {extra or "None"}
+
+IMPORTANT INSTRUCTIONS:
+
+1. Calculate ingredient quantities for {people} people over {days} days.
+2. Combine duplicate ingredients across all recipes.
+3. Avoid listing the same ingredient multiple times.
+4. Subtract ingredients already available where quantities are clear.
+5. Do not assume an ingredient is available in unlimited quantities.
+6. Organise the shopping list into these categories:
+   - Vegetables and fruits
+   - Meat, fish and seafood
+   - Dairy and eggs
+   - Grains, rice and flour
+   - Spices and seasonings
+   - Pantry and cooking essentials
+   - Other items
+7. Give realistic quantities using suitable units such as kg, g, litres,
+   ml, packets, pieces or bunches.
+8. Clearly mark quantities that are approximate.
+9. Respect all dietary requirements and allergies.
+10. Suggest economical alternatives where appropriate.
+11. Avoid unnecessary purchases and excessive quantities.
+12. Include a final estimated shopping summary, but do not invent exact
+    supermarket prices.
+13. If a recipe does not provide enough detail, make reasonable assumptions
+    and clearly identify them.
+
+OUTPUT FORMAT:
+
+# CHEFMATE SHOPPING LIST
+
+## Meal Plan Summary
+Include the number of people, days and meals considered.
+
+## Shopping List
+Organise the ingredients under the categories above.
+
+For each item include:
+- Ingredient
+- Required quantity
+- Which recipe or recipes use it
+- Whether the quantity is approximate
+
+## Already Available
+List ingredients that can be used from the existing kitchen stock.
+
+## Budget-Saving Suggestions
+Give practical ways to reduce shopping costs.
+
+## Final Shopping Checklist
+Provide a simple checkbox-style checklist.
+
+## Important Notes
+Mention assumptions and quantities that may need adjustment.
+
+Make the result clear, detailed, practical and easy to use while shopping.
+"""
+
+        with st.spinner("🛒 ChefMate is preparing your shopping list..."):
+            try:
+                result = ask_gemini(prompt)
+
+                if result:
+                    show_ai_result(
+                        result,
+                        "shopping_list",
+                        "Shopping list"
+                    )
+
+                    st.download_button(
+                        "⬇️ Download Shopping List",
+                        data=result,
+                        file_name="chefmate_shopping_list.txt",
+                        mime="text/plain",
+                        use_container_width=True
+                    )
+
+            except Exception as e:
+                st.error(
+                    f"Unable to generate the shopping list. Please try again. "
+                    f"Error: {e}"
+                )
 
 def page_reviews():
     st.header("⭐ Restaurant Customer Review Analyzer")
