@@ -907,97 +907,255 @@ IMPORTANT:
 
 
 def page_scaling():
-    import re
+    st.header("⚖️ Smart Recipe Scaling Calculator")
+    st.write(
+        "Instantly adjust ingredient quantities when cooking "
+        "for more or fewer people."
+    )
 
-    st.header("⚖️ Recipe Scaling Calculator")
-    st.write("Adjust ingredient quantities automatically for your desired servings.")
+    st.subheader("🍽️ Serving adjustments")
 
-    with st.form("scale_form"):
-        col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2)
 
-        with col1:
-            base = st.number_input("Original servings", min_value=1, value=4)
-
-        with col2:
-            target = st.number_input("Desired servings", min_value=1, value=6)
-
-        ingredients = st.text_area(
-            "Ingredients and original quantities",
-            placeholder="2 cups rice\n500 g chicken\n1 tbsp oil\n0.5 tsp salt"
+    with col1:
+        original_servings = st.number_input(
+            "Original recipe servings",
+            min_value=1,
+            max_value=1000,
+            value=4
         )
 
-        submit = st.form_submit_button(
-            "Calculate scaled recipe",
+    with col2:
+        desired_servings = st.number_input(
+            "Desired servings",
+            min_value=1,
+            max_value=1000,
+            value=2
+        )
+
+    multiplier = desired_servings / original_servings
+
+    st.divider()
+
+    st.subheader("📊 Scaling summary")
+
+    a, b, c = st.columns(3)
+
+    a.metric("Original servings", int(original_servings))
+    b.metric("New servings", int(desired_servings))
+    c.metric("Scaling multiplier", f"{multiplier:.2f}x")
+
+    if multiplier > 1:
+        st.success(
+            f"Your recipe quantities will increase by "
+            f"{(multiplier - 1) * 100:.1f}%."
+        )
+    elif multiplier < 1:
+        st.info(
+            f"Your recipe quantities will decrease by "
+            f"{(1 - multiplier) * 100:.1f}%."
+        )
+    else:
+        st.info("Your original and desired serving sizes are identical.")
+
+    st.divider()
+
+    st.subheader("🥕 Enter your recipe ingredients")
+
+    st.caption(
+        "Enter the quantity as a number and select its unit. "
+        "For ingredients without a unit, choose pieces."
+    )
+
+    unit_options = [
+        "g",
+        "kg",
+        "ml",
+        "L",
+        "cup",
+        "tablespoon",
+        "teaspoon",
+        "piece",
+        "pinch",
+        "clove",
+        "slice",
+        "Other"
+    ]
+
+    if "scaling_ingredients" not in st.session_state:
+        st.session_state.scaling_ingredients = [
+            {"name": "", "quantity": 1.0, "unit": "g"}
+        ]
+
+    with st.form("scaling_ingredients_form"):
+        updated_ingredients = []
+
+        for index, item in enumerate(
+            st.session_state.scaling_ingredients
+        ):
+            st.markdown(f"**Ingredient {index + 1}**")
+
+            col1, col2, col3 = st.columns([2, 1, 1])
+
+            with col1:
+                name = st.text_input(
+                    "Ingredient",
+                    value=item["name"],
+                    key=f"scale_name_{index}"
+                )
+
+            with col2:
+                quantity = st.number_input(
+                    "Quantity",
+                    min_value=0.0,
+                    value=float(item["quantity"]),
+                    key=f"scale_qty_{index}"
+                )
+
+            with col3:
+                unit = st.selectbox(
+                    "Unit",
+                    unit_options,
+                    index=unit_options.index(item["unit"])
+                    if item["unit"] in unit_options else 0,
+                    key=f"scale_unit_{index}"
+                )
+
+            updated_ingredients.append(
+                {
+                    "name": name,
+                    "quantity": quantity,
+                    "unit": unit
+                }
+            )
+
+        add_ingredient = st.form_submit_button(
+            "➕ Add another ingredient"
+        )
+
+        calculate = st.form_submit_button(
+            "🧮 Calculate scaled recipe",
             type="primary",
             use_container_width=True
         )
 
-    if submit:
-        if not ingredients.strip():
-            st.warning("Please enter your ingredients first.")
+    if add_ingredient:
+        st.session_state.scaling_ingredients = (
+            updated_ingredients
+            + [{"name": "", "quantity": 1.0, "unit": "g"}]
+        )
+        st.rerun()
+
+    if calculate:
+        st.session_state.scaling_ingredients = updated_ingredients
+
+        valid_ingredients = [
+            item for item in updated_ingredients
+            if item["name"].strip()
+        ]
+
+        if not valid_ingredients:
+            st.warning("Please enter at least one ingredient.")
             return
 
-        factor = target / base
+        scaled_results = []
 
-        st.divider()
-        st.subheader("Your scaled recipe")
+        for item in valid_ingredients:
+            new_quantity = item["quantity"] * multiplier
 
-        col1, col2, col3 = st.columns(3)
-        col1.metric("Original servings", int(base))
-        col2.metric("New servings", int(target))
-        col3.metric("Scaling factor", f"{factor:.2f}×")
-
-        st.markdown("### 🥘 Adjusted ingredients")
-
-        for line in ingredients.splitlines():
-            line = line.strip()
-
-            if not line:
-                continue
-
-            match = re.match(
-                r"^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(.*)$",
-                line
+            scaled_results.append(
+                {
+                    "name": item["name"].strip(),
+                    "original": item["quantity"],
+                    "scaled": new_quantity,
+                    "unit": item["unit"]
+                }
             )
 
-            if not match:
-                st.write(f"• {line} → Manual adjustment needed")
-                continue
+        st.session_state.scaled_recipe_results = {
+            "ingredients": scaled_results,
+            "original_servings": int(original_servings),
+            "desired_servings": int(desired_servings),
+            "multiplier": multiplier
+        }
 
-            quantity_text = match.group(1)
-            remainder = match.group(2)
+    results = st.session_state.get("scaled_recipe_results")
 
-            try:
-                if " " in quantity_text:
-                    whole, fraction = quantity_text.split()
-                    numerator, denominator = fraction.split("/")
-                    quantity = float(whole) + float(numerator) / float(denominator)
+    if results:
+        st.divider()
+        st.subheader("✅ Your Scaled Recipe")
 
-                elif "/" in quantity_text:
-                    numerator, denominator = quantity_text.split("/")
-                    quantity = float(numerator) / float(denominator)
-
-                else:
-                    quantity = float(quantity_text)
-
-                new_quantity = quantity * factor
-
-                if new_quantity.is_integer():
-                    display = str(int(new_quantity))
-                else:
-                    display = f"{new_quantity:.2f}".rstrip("0").rstrip(".")
-
-                st.write(f"• {line} → **{display} {remainder}**")
-
-            except (ValueError, ZeroDivisionError):
-                st.write(f"• {line} → Manual adjustment needed")
-
-        st.success("Your ingredient quantities have been scaled!")
-
-        st.info(
-            "Cooking time, seasoning and pan size may need manual adjustment. "
-            "Check complex quantities before cooking."
+        st.write(
+            f"**Servings:** {results['original_servings']} "
+            f"→ {results['desired_servings']}"
         )
+
+        st.write(
+            f"**Multiplier:** {results['multiplier']:.2f}x"
+        )
+
+        display_rows = []
+
+        for item in results["ingredients"]:
+            display_rows.append(
+                {
+                    "Ingredient": item["name"],
+                    "Original Quantity": (
+                        f"{item['original']:g} {item['unit']}"
+                    ),
+                    "New Quantity": (
+                        f"{item['scaled']:.3f}".rstrip("0").rstrip(".")
+                        + f" {item['unit']}"
+                    )
+                }
+            )
+
+        st.dataframe(
+            display_rows,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        recipe_text = (
+            "# Scaled Recipe\n\n"
+            f"Original servings: {results['original_servings']}\n\n"
+            f"New servings: {results['desired_servings']}\n\n"
+            f"Scaling multiplier: {results['multiplier']:.2f}x\n\n"
+            "## Ingredients\n"
+        )
+
+        for item in results["ingredients"]:
+            recipe_text += (
+                f"- {item['name']}: "
+                f"{item['scaled']:.3f} {item['unit']}\n"
+            )
+
+        st.download_button(
+            "⬇️ Download scaled recipe",
+            data=recipe_text,
+            file_name="chefmate_scaled_recipe.txt",
+            mime="text/plain",
+            use_container_width=True
+        )
+
+        if st.button(
+            "💾 Save scaled recipe",
+            type="primary",
+            use_container_width=True
+        ):
+            save_item(
+                "scaled_recipe",
+                f"Scaled recipe for {results['desired_servings']} servings",
+                recipe_text
+            )
+            st.success("Scaled recipe saved successfully!")
+
+        st.caption(
+            "Note: Mathematical scaling is exact for the entered "
+            "quantities. Cooking times, seasoning, pan sizes and "
+            "leavening agents may require practical adjustments."
+        )
+
 
 def page_assistant():
     st.header("👩‍🍳 AI Cooking Assistant")
