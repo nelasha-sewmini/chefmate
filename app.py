@@ -859,32 +859,93 @@ def page_nutrition():
 
 
 def page_mealplan():
-    st.header("📅 AI Meal Planner")
+    st.header("📅 Smart AI Meal Planner")
     st.write(
-        "Create personalized daily meal plans with recipes, "
-        "preparation instructions and a complete shopping list."
+        "Plan delicious, balanced meals for your household "
+        "with personalized recipes and an organized shopping list."
     )
 
     with st.form("mealplan"):
-        days = st.selectbox("Plan length", [1, 3, 5, 7])
-        people = st.number_input("Number of people", min_value=1, value=2)
-        budget = st.text_input(
-            "Total budget (optional)",
-            placeholder="e.g. LKR 15,000"
-        )
-        preference = st.text_input(
-            "Food preferences / restrictions",
-            placeholder="e.g. Sri Lankan meals, vegetarian, high protein"
+        st.subheader("Your meal plan preferences")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            days = st.selectbox(
+                "📆 Plan duration",
+                [3, 5, 7],
+                index=1,
+                format_func=lambda x: f"{x} days"
+            )
+
+            people = st.number_input(
+                "👨‍👩‍👧‍👦 Number of people",
+                min_value=1,
+                max_value=30,
+                value=2
+            )
+
+            cuisine = st.selectbox(
+                "🌍 Preferred cuisine",
+                [
+                    "Sri Lankan",
+                    "Any cuisine",
+                    "Indian",
+                    "Italian",
+                    "Chinese",
+                    "Japanese",
+                    "Thai",
+                    "Mediterranean",
+                    "Western",
+                    "Mixed international"
+                ]
+            )
+
+        with col2:
+            budget = st.text_input(
+                "💰 Total budget (optional)",
+                placeholder="e.g. LKR 15,000"
+            )
+
+            calorie_target = st.text_input(
+                "🔥 Daily calorie target (optional)",
+                placeholder="e.g. 2000 calories per person"
+            )
+
+            cooking_time = st.selectbox(
+                "⏱️ Preferred cooking time",
+                [
+                    "No restriction",
+                    "Under 30 minutes",
+                    "Under 45 minutes",
+                    "Under 60 minutes"
+                ]
+            )
+
+        preference = st.text_area(
+            "🥗 Dietary requirements and food preferences",
+            placeholder=(
+                "e.g. vegetarian, high protein, "
+                "less oil, dairy-free, food allergies..."
+            )
         )
 
         meals = st.multiselect(
-            "Meals to include",
+            "🍽️ Meals to include",
             ["Breakfast", "Lunch", "Dinner", "Snacks"],
             default=["Breakfast", "Lunch", "Dinner"]
         )
 
+        extra = st.text_area(
+            "✨ Additional instructions (optional)",
+            placeholder=(
+                "e.g. affordable family meals, "
+                "more vegetables, traditional home cooking..."
+            )
+        )
+
         submit = st.form_submit_button(
-            "Create complete meal plan",
+            "✨ Generate my meal plan",
             type="primary",
             use_container_width=True
         )
@@ -895,117 +956,169 @@ def page_mealplan():
             return
 
         meal_list = ", ".join(meals)
-        daily_results = []
 
-        st.subheader("🍽️ Your personalized meal plan")
-        progress = st.progress(0)
+        meal_prompt = f"""
+You are ChefMate AI, a professional chef,
+nutrition-aware meal planner and grocery specialist.
 
-        for day in range(1, days + 1):
-            st.write(f"Preparing Day {day} of {days}...")
+Create a COMPLETE {days}-DAY meal plan.
 
-            prompt = f"""
-            You are a professional chef and meal-planning expert.
+HOUSEHOLD DETAILS:
+- Number of people: exactly {people}
+- Cuisine: {cuisine}
+- Total budget for the entire plan: {budget or "Not specified"}
+- Daily calorie target: {calorie_target or "Not specified"}
+- Preferred cooking time: {cooking_time}
+- Dietary requirements: {preference or "None specified"}
+- Additional preferences: {extra or "None specified"}
 
-            Create DAY {day} of a {days}-day meal plan.
+MEALS TO INCLUDE:
+{meal_list}
 
-            IMPORTANT:
-            - Plan meals for exactly {people} people.
-            - Include EVERY meal selected: {meal_list}.
-            - Include each selected meal exactly once.
-            - Do not add unselected meals.
-            - Give different dishes across the week where practical.
-            - Provide realistic ingredient quantities.
-            - Include clear preparation instructions for each dish.
-            - Consider nutritional balance and variety.
-            - Respect the user's dietary restrictions.
+IMPORTANT REQUIREMENTS:
 
-            Food preferences and restrictions:
-            {preference or "None specified"}
+1. Create exactly {days} days.
+2. Include every selected meal exactly once per day.
+3. Do not add meals that were not selected.
+4. Provide quantities suitable for exactly {people} people.
+5. Include different dishes and reasonable variety.
+6. Prefer practical, accessible ingredients.
+7. Respect dietary restrictions and stated allergies.
+8. Consider the total budget across all days, not per day.
+9. Keep cooking times within the requested preference where practical.
+10. Include balanced food choices with vegetables, protein
+    and suitable carbohydrate sources.
+11. If a calorie target is supplied, provide approximate
+    estimates rather than claiming medical accuracy.
+12. Do not invent exact nutritional or grocery prices.
+13. Avoid unnecessary expensive ingredients.
 
-            Total budget for the COMPLETE {days}-day plan:
-            {budget or "Not specified"}
+FOR EACH DAY, USE THIS FORMAT:
 
-            Do not treat the total budget as a daily budget.
+# DAY 1 - [Theme or description]
 
-            OUTPUT FORMAT:
+For each selected meal:
 
-            # DAY {day}
+## Breakfast / Lunch / Dinner / Snacks
 
-            For each selected meal, use:
+**Dish:** Name of the dish.
 
-            ## Meal name
-            **Dish:** Dish name
+**Description:** Brief explanation.
 
-            **Ingredients:**
-            - Ingredient and quantity
+**Ingredients for {people} people:**
+- Ingredient with quantity and unit.
 
-            **Preparation:**
-            Numbered cooking instructions.
+**Preparation:**
+1. Clear cooking instruction.
+2. Clear cooking instruction.
+3. Continue until complete.
 
-            Provide complete details for this day only.
-            Do not create other days or a shopping list.
-            """
+**Estimated preparation and cooking time:** 
 
-            result = ask_gemini(prompt)
+**Chef's tip:** A useful practical suggestion.
 
-            if not result:
-                st.error(
-                    f"Day {day} could not be generated. "
-                    "Please try again later."
-                )
-                return
+At the end of each day, provide an approximate
+daily calorie estimate if sufficient information is available.
 
-            daily_results.append(result)
-            progress.progress(day / days)
+Repeat this structure for every day up to Day {days}.
 
-        st.success(f"All {days} days have been generated!")
+FINAL REQUIREMENTS:
+- Make the plan easy to follow.
+- Use clear headings and attractive Markdown.
+- Do not create a shopping list in this response.
+- Do not omit any selected meal.
+- Do not create extra days.
+"""
 
-        complete_plan = "\n\n---\n\n".join(daily_results)
+        with st.spinner(
+            "👨‍🍳 ChefMate is preparing your personalized meal plan..."
+        ):
+            complete_plan = ask_gemini(meal_prompt)
 
+        if not complete_plan:
+            st.error(
+                "The meal plan could not be generated. "
+                "Please check your Gemini API connection and try again."
+            )
+            return
+
+        st.success("Your personalized meal plan is ready!")
+
+        st.subheader("🍽️ Your Complete Meal Plan")
         st.markdown(complete_plan)
 
-        st.subheader("🛒 Creating your consolidated shopping list...")
+        st.divider()
+        st.subheader("🛒 Your Consolidated Shopping List")
 
         shopping_prompt = f"""
-        You are an expert grocery and meal-planning assistant.
+You are ChefMate AI, an expert grocery planner.
 
-        Create ONE consolidated shopping list for this complete meal plan.
+Create a consolidated shopping list for the following
+complete meal plan.
 
-        Number of people: {people}
-        Number of days: {days}
-        Budget: {budget or "Not specified"}
+HOUSEHOLD:
+- People: {people}
+- Duration: {days} days
+- Budget: {budget or "Not specified"}
+- Cuisine: {cuisine}
 
-        MEAL PLAN:
-        {complete_plan}
+MEAL PLAN:
+{complete_plan}
 
-        REQUIREMENTS:
-        1. Include ingredients from EVERY day and EVERY meal.
-        2. Combine duplicate ingredients.
-        3. Add quantities together where possible.
-        4. Organize ingredients into grocery categories.
-        5. Do not include ingredients that are not in the meal plan.
-        6. Do not omit ingredients.
-        7. Provide a total estimated cost only if reasonable pricing
-           information is available.
-        8. Use the currency specified in the budget. If none is
-           specified, do not invent a currency or price.
+SHOPPING LIST REQUIREMENTS:
 
-        Output a clearly organized consolidated shopping list.
-        """
+1. Include ingredients from all days and selected meals.
+2. Combine duplicate ingredients.
+3. Add quantities together where units are compatible.
+4. Keep different units separate when conversion is uncertain.
+5. Organize ingredients into categories:
 
-        shopping_result = ask_gemini(shopping_prompt)
+   - Vegetables and fruits
+   - Meat, fish and seafood
+   - Dairy and eggs
+   - Rice, grains and flour
+   - Spices and seasonings
+   - Oils and sauces
+   - Other groceries
+
+6. Do not add ingredients that are not required by the plan.
+7. Do not omit ingredients.
+8. Identify quantities that need checking.
+9. Estimate total cost only when reliable price information
+   is available.
+10. Never invent grocery prices.
+
+Use checkboxes for each shopping item.
+
+Create a clear and practical shopping list.
+"""
+
+        with st.spinner(
+            "🛒 Organizing ingredients into your shopping list..."
+        ):
+            shopping_result = ask_gemini(shopping_prompt)
 
         if shopping_result:
-            st.markdown("## 🛒 Consolidated Shopping List")
             st.markdown(shopping_result)
+
             complete_plan += (
-                "\n\n# CONSOLIDATED SHOPPING LIST\n\n"
+                "\n\n---\n\n"
+                "# CONSOLIDATED SHOPPING LIST\n\n"
                 + shopping_result
             )
+        else:
+            st.warning(
+                "Your meal plan is ready, but the shopping list "
+                "could not be generated. You can still save your meal plan."
+            )
+
+        st.divider()
 
         st.caption(
-            "Please verify ingredient quantities, food allergies, "
-            "dietary restrictions and estimated prices before shopping."
+            "ChefMate AI provides estimated nutritional information "
+            "and meal suggestions. Check ingredient quantities, "
+            "allergens, food safety and local prices before cooking "
+            "or shopping."
         )
 
         show_ai_result(
