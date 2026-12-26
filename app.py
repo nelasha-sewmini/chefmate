@@ -2182,6 +2182,38 @@ st.sidebar.caption(
     "AI-generated nutrition, allergen and food-safety guidance "
     "must always be independently verified."
 )
+
+def generate_food_image(prompt):
+    client = ai_client()
+
+    if client is None:
+        st.error("Gemini API key is not configured. Check Streamlit Secrets.")
+        return None
+
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.1-flash-lite-image",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"],
+                image_config=types.ImageConfig(
+                    aspect_ratio="4:3"
+                )
+            )
+        )
+
+        for part in response.parts or []:
+            if part.inline_data:
+                return part.as_image()
+
+        st.warning("No image was returned. You can still use the written plating design.")
+        return None
+
+    except Exception as exc:
+        st.warning("Image generation is temporarily unavailable. Your written design can still be used.")
+        st.caption(f"Technical details: {exc}")
+        return None
+
 # DISPLAY SELECTED PAGE
 st.divider()
 
