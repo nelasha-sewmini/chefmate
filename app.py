@@ -186,23 +186,43 @@ hr {
 
 def db():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-    conn.execute("""CREATE TABLE IF NOT EXISTS saved_items (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        item_type TEXT NOT NULL,
-        title TEXT NOT NULL,
-        content TEXT NOT NULL,
-        created_at TEXT NOT NULL
-    )""")
-    conn.execute("""CREATE TABLE IF NOT EXISTS pantry (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ingredient TEXT NOT NULL,
-        quantity TEXT,
-        expiry TEXT
-    )""")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS saved_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS pantry (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ingredient TEXT NOT NULL,
+            quantity TEXT,
+            expiry TEXT
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS customer_ratings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature TEXT NOT NULL,
+            rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+            feedback TEXT,
+            created_at TEXT NOT NULL
+        )
+    """)
+
     conn.commit()
     return conn
 
+
 conn = db()
+
+
 
 def get_api_key():
     try:
