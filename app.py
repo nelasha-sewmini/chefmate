@@ -3033,19 +3033,203 @@ def page_reviews():
             )
 
 
-
-
-
-
 def page_cuisine():
     st.header("🌍 International Cuisine Expert")
-    with st.form("cuisine"):
-        country = st.text_input("Country or cuisine", placeholder="e.g. Sri Lanka, Japan, Mexico")
-        topic = st.selectbox("Explore", ["Famous dishes","Traditional ingredients","Cooking techniques","Food culture","Beginner's guide"])
-        submit = st.form_submit_button("Explore cuisine", type="primary")
-    if submit and country:
-        result = ask_gemini(f"Explain {topic.lower()} for {country}. Be culturally respectful, distinguish regional variation, explain unfamiliar ingredients and offer a beginner-friendly example.")
-        show_ai_result(result, "cuisine", f"{country} {topic}")
+    st.write(
+        "Explore the world's culinary traditions, discover authentic "
+        "dishes and learn professional cooking techniques."
+    )
+
+    with st.form("cuisine_explorer_form"):
+        st.subheader("Discover a world of flavours")
+
+        country = st.text_input(
+            "🌎 Country or cuisine",
+            placeholder="e.g. Sri Lanka, Japan, Mexico, Italian"
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            topic = st.selectbox(
+                "What would you like to explore?",
+                [
+                    "Complete cuisine guide",
+                    "Famous traditional dishes",
+                    "Traditional ingredients and spices",
+                    "Cooking techniques",
+                    "Food culture and traditions",
+                    "Regional specialities",
+                    "Street food",
+                    "Traditional desserts"
+                ]
+            )
+
+            experience = st.selectbox(
+                "Your cooking experience",
+                [
+                    "Beginner",
+                    "Intermediate",
+                    "Advanced",
+                    "Professional chef"
+                ]
+            )
+
+        with col2:
+            recipe_interest = st.selectbox(
+                "Recipe preference",
+                [
+                    "No recipe needed",
+                    "Traditional authentic recipe",
+                    "Easy beginner-friendly recipe",
+                    "Modern interpretation",
+                    "Vegetarian recipe",
+                    "Vegan recipe"
+                ]
+            )
+
+            difficulty = st.selectbox(
+                "Preferred cooking difficulty",
+                ["Any", "Easy", "Medium", "Advanced"]
+            )
+
+        ingredients = st.text_area(
+            "Available ingredients (optional)",
+            placeholder="e.g. rice, coconut milk, chicken, cinnamon..."
+        )
+
+        dietary = st.text_input(
+            "Dietary requirements or allergies (optional)",
+            placeholder="e.g. vegetarian, dairy-free, peanut allergy"
+        )
+
+        extra = st.text_area(
+            "Additional questions or preferences (optional)",
+            placeholder="e.g. Explain the traditional spices and serving style."
+        )
+
+        submitted = st.form_submit_button(
+            "✨ Explore This Cuisine",
+            type="primary",
+            use_container_width=True
+        )
+
+    if submitted:
+        if not country.strip():
+            st.warning("Please enter a country or cuisine.")
+            return
+
+        prompt = f"""
+        You are ChefMate AI, an expert international chef,
+        culinary researcher and food culture educator.
+
+        Create a detailed, engaging and educational exploration
+        of the requested cuisine.
+
+        COUNTRY OR CUISINE: {country}
+        EXPLORATION TOPIC: {topic}
+        USER EXPERIENCE: {experience}
+        RECIPE PREFERENCE: {recipe_interest}
+        COOKING DIFFICULTY: {difficulty}
+        AVAILABLE INGREDIENTS: {ingredients or "Not specified"}
+        DIETARY REQUIREMENTS AND ALLERGIES: {dietary or "Not specified"}
+        ADDITIONAL REQUESTS: {extra or "None"}
+
+        ORGANIZE YOUR RESPONSE USING RELEVANT SECTIONS:
+
+        1. INTRODUCTION
+        Introduce the cuisine and its culinary identity.
+
+        2. FOOD HISTORY AND CULTURE
+        Explain important historical influences, food traditions
+        and cultural significance.
+
+        3. FAMOUS AND TRADITIONAL DISHES
+        Describe notable dishes, their main ingredients,
+        flavours and regional differences.
+
+        4. INGREDIENTS AND SPICES
+        Explain important ingredients, spices, herbs and
+        their contribution to flavour.
+
+        5. COOKING TECHNIQUES
+        Describe traditional cooking methods and useful
+        techniques with beginner-friendly explanations.
+
+        6. AUTHENTIC RECIPE
+        If the selected recipe preference requests a recipe,
+        provide one suitable traditional or clearly labelled
+        adapted recipe.
+
+        Include:
+        - Recipe name
+        - Cultural or regional background
+        - Preparation and cooking time
+        - Servings
+        - Exact ingredient quantities
+        - Numbered cooking instructions
+        - Important chef tips
+        - Serving suggestions
+
+        7. INGREDIENT SUBSTITUTIONS
+        Suggest practical alternatives when traditional
+        ingredients are difficult to find.
+        Explain how substitutions may change the flavour.
+
+        8. FOOD PRESENTATION
+        Explain traditional serving styles and presentation ideas.
+
+        9. CULINARY DISCOVERY
+        Suggest other dishes or culinary traditions worth exploring.
+
+        IMPORTANT GUIDELINES:
+        - Respect the culture and traditions of the cuisine.
+        - Recognize regional and family variations.
+        - Do not claim that one recipe represents an entire country.
+        - Do not invent historical facts or cultural traditions.
+        - Distinguish traditional recipes from modern adaptations.
+        - Respect dietary restrictions and allergy warnings.
+        - Explain unfamiliar ingredients clearly.
+        - Make instructions practical and easy to follow.
+
+        Use attractive headings, tables where useful and
+        well-organized Markdown.
+        """
+
+        try:
+            with st.spinner(
+                f"🌍 ChefMate is exploring the flavours of {country}..."
+            ):
+                result = ask_gemini(prompt)
+
+            if result:
+                st.success("Your culinary exploration is ready!")
+
+                show_ai_result(
+                    result,
+                    "cuisine",
+                    f"{country} - {topic}"
+                )
+
+                st.download_button(
+                    "📥 Download Cuisine Guide",
+                    data=result,
+                    file_name="chefmate_international_cuisine_guide.txt",
+                    mime="text/plain",
+                    use_container_width=True
+                )
+
+        except Exception as e:
+            st.error(
+                f"Unable to explore this cuisine. Please try again. "
+                f"Details: {e}"
+            )
+
+
+
+
+
+
 
 
 def page_saved():
