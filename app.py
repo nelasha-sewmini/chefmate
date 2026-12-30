@@ -2858,33 +2858,35 @@ Make the result clear, detailed, practical and easy to use while shopping.
                     f"Error: {e}"
                 )
 
-
-
 def page_reviews():
-    st.header("⭐ Restaurant Customer Review Analyzer")
+    st.header("💬 Customer Review Analyzer")
     st.write(
-        "Analyse customer feedback, estimate restaurant ratings and "
-        "discover opportunities to improve customer satisfaction."
+        "Understand customer feedback, discover recurring issues, "
+        "and find practical ways to improve your food business."
     )
 
     with st.form("reviews_form"):
-        st.subheader("1. Customer Reviews")
+        st.subheader("Customer feedback")
 
         reviews = st.text_area(
             "Paste customer reviews",
             placeholder=(
-                "1. The food was delicious and the staff were friendly.\n"
-                "2. Delivery was late and the food arrived cold.\n"
-                "3. Excellent atmosphere and good value for money."
+                "Example:\n"
+                "The food was delicious and fresh.\n"
+                "The delivery took too long.\n"
+                "The staff were friendly and helpful."
             ),
             height=220
         )
 
-        st.subheader("2. Business Information")
-
         col1, col2 = st.columns(2)
 
         with col1:
+            business_name = st.text_input(
+                "Business name (optional)",
+                placeholder="e.g. Green Garden Cafe"
+            )
+
             business_type = st.selectbox(
                 "Business type",
                 [
@@ -2899,171 +2901,140 @@ def page_reviews():
             )
 
         with col2:
-            analysis_focus = st.selectbox(
+            focus = st.selectbox(
                 "Analysis focus",
                 [
                     "Complete business analysis",
                     "Food quality and taste",
                     "Customer service",
                     "Pricing and value",
-                    "Delivery and packaging"
+                    "Delivery and packaging",
+                    "Cleanliness and atmosphere"
                 ]
             )
 
-        business_name = st.text_input(
-            "Business name (optional)",
-            placeholder="e.g. Green Kitchen"
-        )
+            audience = st.text_input(
+                "Target customers (optional)",
+                placeholder="e.g. Families, students, tourists"
+            )
 
         extra = st.text_area(
             "Additional instructions (optional)",
-            placeholder="e.g. Focus on improving customer loyalty."
+            placeholder="What would you particularly like to understand?"
         )
 
-        submit = st.form_submit_button(
-            "✨ Analyse Reviews & Generate Star Ratings",
+        submitted = st.form_submit_button(
+            "✨ Analyse Customer Feedback",
             type="primary",
             use_container_width=True
         )
 
-    if submit:
+    if submitted:
         if not reviews.strip():
-            st.warning("Please enter customer reviews first.")
+            st.warning("Please enter at least one customer review.")
             return
 
         prompt = f"""
-You are ChefMate AI, a professional restaurant review analyst.
+        You are ChefMate AI, an expert customer experience analyst
+        specializing in restaurants and food businesses.
 
-Analyse the following customer reviews.
+        Analyse the customer feedback provided below.
 
-BUSINESS:
-Name: {business_name or "Not provided"}
-Type: {business_type}
-Analysis focus: {analysis_focus}
-Additional instructions: {extra or "None"}
+        BUSINESS NAME: {business_name or "Not provided"}
+        BUSINESS TYPE: {business_type}
+        TARGET CUSTOMERS: {audience or "Not specified"}
+        ANALYSIS FOCUS: {focus}
+        ADDITIONAL INSTRUCTIONS: {extra or "None"}
 
-CUSTOMER REVIEWS:
-{reviews}
+        CUSTOMER REVIEWS:
+        {reviews}
 
-Create a detailed report with the following sections.
+        Prepare a professional report with these sections:
 
-# 1. OVERALL RESTAURANT STAR RATING
+        1. EXECUTIVE SUMMARY
+        Give a concise overview of the feedback and the main findings.
 
-Estimate an overall customer satisfaction rating out of 5 stars.
+        2. CUSTOMER SENTIMENT
+        Identify positive, negative, neutral and mixed feedback.
+        Explain the overall sentiment.
+        Only provide counts or percentages if you can reliably
+        determine the number of individual reviews.
+        Never invent statistics.
 
-Use this exact format:
+        3. WHAT CUSTOMERS LOVE
+        Identify recurring positive themes, strengths and praised
+        experiences. Support findings with examples from the reviews.
 
-OVERALL RATING: 4.2/5
-STAR DISPLAY: ★★★★☆
-RATING LABEL: Very Good
-RATING CONFIDENCE: High / Medium / Low
+        4. MAIN CUSTOMER COMPLAINTS
+        Identify repeated problems, concerns and areas of
+        dissatisfaction. Explain their possible business impact.
 
-The example above is only a format example. Calculate the actual
-rating from the supplied reviews.
+        5. BUSINESS PERFORMANCE INSIGHTS
+        Analyse relevant areas such as:
+        - Food quality and taste
+        - Staff behaviour and service
+        - Cleanliness and atmosphere
+        - Pricing and value
+        - Delivery and packaging
 
-Do not treat this estimate as an actual customer-submitted rating.
+        Only discuss areas supported by the supplied feedback.
 
-# 2. CATEGORY STAR RATINGS
+        6. IMPROVEMENT RECOMMENDATIONS
+        Give specific, realistic and practical recommendations.
 
-Estimate ratings from 1 to 5 for:
+        7. PRIORITIZED ACTION PLAN
+        Organize improvements into:
+        - Immediate actions
+        - Short-term actions
+        - Long-term improvements
 
-- Food quality and taste
-- Customer service
-- Cleanliness and atmosphere
-- Pricing and value for money
-- Delivery and packaging
+        Include suggested responsible roles and ways to measure
+        whether each improvement is successful.
 
-For every category provide:
-- Rating out of 5
-- Star display
-- Short explanation based on the reviews
+        8. MANAGEMENT CONCLUSION
+        Finish with the most important actions the business
+        should take next.
 
-If there is insufficient evidence for a category, write
-"Insufficient information" instead of inventing a rating.
+        IMPORTANT:
+        - Do not create star ratings or numerical business ratings.
+        - Do not invent customer reviews, quotations or statistics.
+        - Clearly distinguish evidence from assumptions.
+        - Be constructive, honest and professional.
+        - Protect customer privacy.
+        - Use clear headings, tables where useful, and Markdown.
+        """
 
-# 3. CUSTOMER SENTIMENT
-
-Classify reviews as:
-- Positive
-- Neutral
-- Negative
-- Mixed
-
-Calculate counts and percentages only from reviews that can
-reasonably be separated and classified.
-
-Make sure percentages are consistent with the number of reviews.
-
-# 4. RATING BREAKDOWN
-
-Explain the main reasons behind the overall rating.
-
-Identify the strongest and weakest areas of the business.
-
-# 5. POSITIVE CUSTOMER FEEDBACK
-
-Identify recurring compliments about food, service, atmosphere,
-pricing and delivery.
-
-# 6. CUSTOMER COMPLAINTS
-
-Identify recurring problems and explain their impact.
-
-# 7. BUSINESS IMPROVEMENT RECOMMENDATIONS
-
-Give practical recommendations with:
-- Problem
-- Suggested solution
-- Expected benefit
-- Priority: High, Medium or Low
-
-# 8. MANAGEMENT SUMMARY
-
-Provide a concise professional business performance summary.
-
-# 9. ACTION PLAN
-
-Separate recommendations into:
-- Immediate actions
-- Short-term improvements
-- Long-term improvements
-
-IMPORTANT RULES:
-
-- Never invent actual customer star ratings.
-- Clearly label all calculated ratings as AI estimates.
-- Do not invent review counts, percentages or customer identities.
-- Do not assign ratings to categories without sufficient evidence.
-- Do not assume every customer has the same opinion.
-- Explain uncertainty where necessary.
-- Use a professional, objective and constructive tone.
-
-Keep the report organised, readable and suitable for restaurant managers.
-"""
-
-        with st.spinner("⭐ ChefMate is analysing customer reviews..."):
-            try:
+        try:
+            with st.spinner(
+                "🔍 ChefMate is analysing customer feedback..."
+            ):
                 result = ask_gemini(prompt)
 
-                if result:
-                    show_ai_result(
-                        result,
-                        "review_analysis",
-                        "Customer review analysis"
-                    )
+            if result:
+                st.success("Your customer feedback analysis is ready!")
 
-                    st.download_button(
-                        "⬇️ Download Review Analysis",
-                        data=result,
-                        file_name="chefmate_star_rating_analysis.txt",
-                        mime="text/plain",
-                        use_container_width=True
-                    )
-
-            except Exception as e:
-                st.error(
-                    f"Unable to analyse reviews. Please try again. Error: {e}"
+                show_ai_result(
+                    result,
+                    "review_analysis",
+                    "Customer feedback analysis"
                 )
+
+                st.download_button(
+                    "📥 Download Analysis Report",
+                    data=result,
+                    file_name="chefmate_customer_review_analysis.txt",
+                    mime="text/plain",
+                    use_container_width=True
+                )
+
+        except Exception as e:
+            st.error(
+                f"Unable to analyse the reviews. Please try again. Details: {e}"
+            )
+
+
+
+
 
 
 def page_cuisine():
