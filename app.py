@@ -486,35 +486,20 @@ def page_home():
             ):
                 icon, title, description, destination, category = feature
 
+               
                 with col:
-                    st.markdown(
-                        f"""
-                        <div class="feature">
-                            <div style="
-                                font-size:2rem;
-                                margin-bottom:10px;
-                            ">
-                                {icon}
-                            </div>
+                    with st.container(border=True):
+                        st.markdown(f"## {icon} {title}")
+                        st.caption(category)
+                        st.write(description)
 
-                            <div style="
-                                font-size:0.75rem;
-                                color:#668174;
-                                font-weight:600;
-                                margin-bottom:6px;
-                            ">
-                                {category.upper()}
-                            </div>
-
-                            <h3>{title}</h3>
-
-                            <div class="small-muted">
-                                {description}
-                            </div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True
-                    )
+                        if st.button(
+                            f"Open {title} →",
+                            key=f"home_{destination}",
+                            use_container_width=True
+                        ):
+                            st.session_state.page = destination
+                            st.rerun()
 
                     if st.button(
                         f"Open {title} →",
