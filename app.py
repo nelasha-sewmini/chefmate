@@ -4,7 +4,6 @@ import os
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
-
 import streamlit as st
 from PIL import Image
 from google import genai
@@ -273,9 +272,8 @@ def show_ai_result(result, kind, title):
             args=(kind, title, result),
         )
 
-
 def page_home():
-    # Dashboard statistics
+    # Get live dashboard statistics safely
     try:
         saved_count = conn.execute(
             "SELECT COUNT(*) FROM saved_items"
@@ -284,86 +282,123 @@ def page_home():
         pantry_count = conn.execute(
             "SELECT COUNT(*) FROM pantry"
         ).fetchone()[0]
+
     except sqlite3.Error:
         saved_count = 0
         pantry_count = 0
 
+    # All available ChefMate tools
     features = [
         ("🥘", "AI Recipe Generator",
-         "Create personalized recipes from your available ingredients.",
-         "AI Recipe Generator"),
+         "Create personalized recipes using your ingredients.",
+         "AI Recipe Generator", "Create"),
+
         ("📸", "Food Recognition",
          "Identify ingredients and prepared dishes from photos.",
-         "Food & Ingredient Recognition"),
+         "Food & Ingredient Recognition", "Create"),
+
         ("🔄", "Ingredient Substitution",
-         "Discover alternatives for missing ingredients.",
-         "Ingredient Substitution"),
-        ("⚖️", "Recipe Scaling",
+         "Find practical alternatives for missing ingredients.",
+         "Ingredient Substitution", "Create"),
+
+        ("⚖️", "Recipe Scaling Calculator",
          "Adjust ingredient quantities for different servings.",
-         "Recipe Scaling Calculator"),
-        ("👩‍🍳", "Cooking Assistant",
-         "Get step-by-step cooking guidance and chef tips.",
-         "AI Cooking Assistant"),
+         "Recipe Scaling Calculator", "Create"),
+
+        ("👩‍🍳", "AI Cooking Assistant",
+         "Get cooking guidance, answers and professional tips.",
+         "AI Cooking Assistant", "Create"),
+
         ("🎨", "Food Plating Designer",
-         "Explore creative food presentation concepts.",
-         "Food Plating Designer"),
-        ("🍽️", "Restaurant Menu Studio",
-         "Create professional restaurant menus.",
-         "Restaurant Menu Generator"),
+         "Discover creative food presentation concepts.",
+         "Food Plating Designer", "Create"),
+
+        ("🍽️", "Restaurant Menu Generator",
+         "Design attractive and professional restaurant menus.",
+         "Restaurant Menu Generator", "Business"),
+
         ("💰", "Food Cost Calculator",
          "Calculate recipe costs and suggested selling prices.",
-         "Food Cost Calculator"),
+         "Food Cost Calculator", "Business"),
+
         ("🥗", "Nutrition Analyzer",
          "Explore estimated calories and nutritional values.",
-         "Nutrition Analyzer"),
+         "Nutrition Analyzer", "Health & Planning"),
+
         ("📅", "AI Meal Planner",
          "Plan meals around your schedule and preferences.",
-         "AI Meal Planner"),
-        ("🌱", "Pantry Assistant",
-         "Manage ingredients and reduce food waste.",
-         "Pantry & Food Waste Assistant"),
-        ("🛒", "Shopping List",
-         "Generate organized shopping lists.",
-         "Shopping List Generator"),
-        ("⭐", "Review Analyzer",
-         "Analyze customer reviews and identify trends.",
-         "Customer Review Analyzer"),
-        ("🌍", "International Cuisine",
-         "Explore global dishes and cooking traditions.",
-         "International Cuisine Expert"),
+         "AI Meal Planner", "Health & Planning"),
+
+        ("🌱", "Pantry & Food Waste Assistant",
+         "Manage kitchen ingredients and reduce food waste.",
+         "Pantry & Food Waste Assistant", "Manage"),
+
+        ("🛒", "Shopping List Generator",
+         "Create organized shopping lists for your meals.",
+         "Shopping List Generator", "Manage"),
+
+        ("💬", "Customer Review Analyzer",
+         "Understand customer feedback and discover improvements.",
+         "Customer Review Analyzer", "Business"),
+
+        ("🌍", "International Cuisine Expert",
+         "Explore global dishes, ingredients and traditions.",
+         "International Cuisine Expert", "Learn"),
+
         ("📚", "Saved Results",
-         "Access your saved recipes and AI creations.",
-         "Saved Results"),
+         "Find your saved recipes, plans and AI creations.",
+         "Saved Results", "Manage"),
     ]
 
-    # Welcome section
+    # Main welcome banner
     st.markdown("""
     <div class="hero">
         <div class="eyebrow">✦ YOUR PERSONAL AI KITCHEN</div>
         <h1>Cook smarter.<br>Eat better. Create more.</h1>
         <p>
-            Welcome to ChefMate AI — your intelligent cooking companion.
-            Discover personalized recipes, explore international cuisines,
-            manage your kitchen and make every meal more creative.
+            Welcome to ChefMate AI — your intelligent kitchen companion.
+            Create personalized recipes, discover global flavours,
+            organize your kitchen and bring your culinary ideas to life.
         </p>
     </div>
     """, unsafe_allow_html=True)
 
-    # Dashboard overview
-    st.markdown("### Your Kitchen Dashboard")
+    # Dashboard statistics
+    st.markdown("### Your Kitchen at a Glance")
 
-    a, b, c, d = st.columns(4)
+    col1, col2, col3, col4 = st.columns(4)
 
-    a.metric("AI Kitchen Tools", len(features), "Available tools")
-    b.metric("Saved Results", saved_count, "Your creations")
-    c.metric("Pantry Ingredients", pantry_count, "Kitchen inventory")
-    d.metric("AI Assistant", "Active", "Gemini powered")
+    col1.metric(
+        "Kitchen Tools",
+        len(features),
+        "Available tools"
+    )
+
+    col2.metric(
+        "Saved Creations",
+        saved_count,
+        "Your saved results"
+    )
+
+    col3.metric(
+        "Pantry Ingredients",
+        pantry_count,
+        "Your inventory"
+    )
+
+    col4.metric(
+        "AI Assistant",
+        "Ready" if get_api_key() else "Setup needed",
+        "Gemini connection"
+    )
 
     st.divider()
 
-    # Quick actions
+    # Quick access section
     st.markdown("### ✨ Quick Start")
-    st.write("Choose what you would like ChefMate to help you with.")
+    st.write(
+        "Jump straight into one of ChefMate's most useful tools."
+    )
 
     col1, col2, col3 = st.columns(3)
 
@@ -394,43 +429,85 @@ def page_home():
 
     st.divider()
 
-    # Searchable tools
-    st.markdown("### 🧑‍🍳 Explore All Kitchen Tools")
+    # Search all tools
+    st.markdown("### 🔎 Explore ChefMate Tools")
 
     search = st.text_input(
-        "🔍 Search ChefMate tools",
-        placeholder="Try recipe, nutrition, shopping, plating..."
+        "Find a tool",
+        placeholder="Search recipes, nutrition, costs, shopping..."
+    )
+
+    categories = [
+        "All Tools",
+        "Create",
+        "Business",
+        "Health & Planning",
+        "Manage",
+        "Learn"
+    ]
+
+    selected_category = st.selectbox(
+        "Browse by category",
+        categories
     )
 
     filtered_features = [
         feature for feature in features
-        if search.strip().lower() in
-        (feature[1] + " " + feature[2] + " " + feature[3]).lower()
+        if (
+            search.strip().lower() in
+            (
+                feature[1] + " " +
+                feature[2] + " " +
+                feature[3]
+            ).lower()
+        )
+        and (
+            selected_category == "All Tools"
+            or feature[4] == selected_category
+        )
     ]
 
+    st.caption(
+        f"Showing {len(filtered_features)} of {len(features)} tools"
+    )
+
     if not filtered_features:
-        st.info("No matching tools found. Try another search.")
-    else:
-        st.caption(
-            f"Showing {len(filtered_features)} of {len(features)} tools"
+        st.info(
+            "No matching tools found. Try another search or category."
         )
 
+    else:
         for start in range(0, len(filtered_features), 3):
             cols = st.columns(3)
 
             for col, feature in zip(
-                cols, filtered_features[start:start + 3]
+                cols,
+                filtered_features[start:start + 3]
             ):
-                icon, title, description, destination = feature
+                icon, title, description, destination, category = feature
 
                 with col:
                     st.markdown(
                         f"""
                         <div class="feature">
-                            <div style="font-size:2rem;margin-bottom:10px;">
+                            <div style="
+                                font-size:2rem;
+                                margin-bottom:10px;
+                            ">
                                 {icon}
                             </div>
+
+                            <div style="
+                                font-size:0.75rem;
+                                color:#668174;
+                                font-weight:600;
+                                margin-bottom:6px;
+                            ">
+                                {category.upper()}
+                            </div>
+
                             <h3>{title}</h3>
+
                             <div class="small-muted">
                                 {description}
                             </div>
@@ -447,25 +524,28 @@ def page_home():
                         st.session_state.page = destination
                         st.rerun()
 
+    # Helpful closing section
     st.divider()
 
-    # Closing promotional section
     st.markdown("""
-    <div class="hero">
-        <div class="eyebrow">✦ YOUR NEXT KITCHEN ADVENTURE</div>
-        <h1>Have ingredients?<br>We have ideas.</h1>
-        <p>
-            Start with what is already in your kitchen.
-            Let ChefMate AI help you turn everyday ingredients
-            into something special.
+    <div style="
+        background:#edf3ed;
+        padding:22px;
+        border-radius:14px;
+        text-align:center;
+    ">
+        <div style="font-size:2rem;">🌿</div>
+        <h3 style="color:#174c3c;">
+            Your kitchen. Your creativity. Your ChefMate.
+        </h3>
+        <p style="color:#52675b;">
+            Make cooking simpler, explore new ideas and enjoy
+            creating something delicious every day.
         </p>
     </div>
     """, unsafe_allow_html=True)
 
-    st.caption(
-        "ChefMate AI provides AI-generated guidance. Always verify "
-        "food safety, allergies, nutrition and ingredient information."
-    )
+
 
 
 def page_recipe():
