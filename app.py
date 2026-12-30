@@ -272,8 +272,9 @@ def show_ai_result(result, kind, title):
             args=(kind, title, result),
         )
 
+
 def page_home():
-    # Get live dashboard statistics safely
+    # Dashboard statistics
     try:
         saved_count = conn.execute(
             "SELECT COUNT(*) FROM saved_items"
@@ -283,74 +284,30 @@ def page_home():
             "SELECT COUNT(*) FROM pantry"
         ).fetchone()[0]
 
-    except sqlite3.Error:
+    except (sqlite3.Error, NameError):
         saved_count = 0
         pantry_count = 0
 
-    # All available ChefMate tools
+    # ChefMate tools
     features = [
-        ("🥘", "AI Recipe Generator",
-         "Create personalized recipes using your ingredients.",
-         "AI Recipe Generator", "Create"),
-
-        ("📸", "Food Recognition",
-         "Identify ingredients and prepared dishes from photos.",
-         "Food & Ingredient Recognition", "Create"),
-
-        ("🔄", "Ingredient Substitution",
-         "Find practical alternatives for missing ingredients.",
-         "Ingredient Substitution", "Create"),
-
-        ("⚖️", "Recipe Scaling Calculator",
-         "Adjust ingredient quantities for different servings.",
-         "Recipe Scaling Calculator", "Create"),
-
-        ("👩‍🍳", "AI Cooking Assistant",
-         "Get cooking guidance, answers and professional tips.",
-         "AI Cooking Assistant", "Create"),
-
-        ("🎨", "Food Plating Designer",
-         "Discover creative food presentation concepts.",
-         "Food Plating Designer", "Create"),
-
-        ("🍽️", "Restaurant Menu Generator",
-         "Design attractive and professional restaurant menus.",
-         "Restaurant Menu Generator", "Business"),
-
-        ("💰", "Food Cost Calculator",
-         "Calculate recipe costs and suggested selling prices.",
-         "Food Cost Calculator", "Business"),
-
-        ("🥗", "Nutrition Analyzer",
-         "Explore estimated calories and nutritional values.",
-         "Nutrition Analyzer", "Health & Planning"),
-
-        ("📅", "AI Meal Planner",
-         "Plan meals around your schedule and preferences.",
-         "AI Meal Planner", "Health & Planning"),
-
-        ("🌱", "Pantry & Food Waste Assistant",
-         "Manage kitchen ingredients and reduce food waste.",
-         "Pantry & Food Waste Assistant", "Manage"),
-
-        ("🛒", "Shopping List Generator",
-         "Create organized shopping lists for your meals.",
-         "Shopping List Generator", "Manage"),
-
-        ("💬", "Customer Review Analyzer",
-         "Understand customer feedback and discover improvements.",
-         "Customer Review Analyzer", "Business"),
-
-        ("🌍", "International Cuisine Expert",
-         "Explore global dishes, ingredients and traditions.",
-         "International Cuisine Expert", "Learn"),
-
-        ("📚", "Saved Results",
-         "Find your saved recipes, plans and AI creations.",
-         "Saved Results", "Manage"),
+        ("🥘", "AI Recipe Generator", "Create personalized recipes using your ingredients.", "AI Recipe Generator", "Create"),
+        ("📸", "Food Recognition", "Identify ingredients and prepared dishes from photos.", "Food & Ingredient Recognition", "Create"),
+        ("🔄", "Ingredient Substitution", "Find practical alternatives for missing ingredients.", "Ingredient Substitution", "Create"),
+        ("⚖️", "Recipe Scaling Calculator", "Adjust ingredient quantities for different servings.", "Recipe Scaling Calculator", "Create"),
+        ("👩‍🍳", "AI Cooking Assistant", "Get cooking guidance and professional tips.", "AI Cooking Assistant", "Create"),
+        ("🎨", "Food Plating Designer", "Discover creative food presentation concepts.", "Food Plating Designer", "Create"),
+        ("🍽️", "Restaurant Menu Generator", "Design professional restaurant menus.", "Restaurant Menu Generator", "Business"),
+        ("💰", "Food Cost Calculator", "Calculate recipe costs and selling prices.", "Food Cost Calculator", "Business"),
+        ("🥗", "Nutrition Analyzer", "Explore estimated calories and nutritional values.", "Nutrition Analyzer", "Health & Planning"),
+        ("📅", "AI Meal Planner", "Plan meals around your schedule and preferences.", "AI Meal Planner", "Health & Planning"),
+        ("🌱", "Pantry & Food Waste Assistant", "Manage ingredients and reduce food waste.", "Pantry & Food Waste Assistant", "Manage"),
+        ("🛒", "Shopping List Generator", "Create organized shopping lists.", "Shopping List Generator", "Manage"),
+        ("💬", "Customer Review Analyzer", "Understand customer feedback and discover improvements.", "Customer Review Analyzer", "Business"),
+        ("🌍", "International Cuisine Expert", "Explore global dishes, ingredients and traditions.", "International Cuisine Expert", "Learn"),
+        ("📚", "Saved Results", "Find your saved recipes, plans and AI creations.", "Saved Results", "Manage"),
     ]
 
-    # Main welcome banner
+    # Welcome banner
     st.markdown("""
     <div class="hero">
         <div class="eyebrow">✦ YOUR PERSONAL AI KITCHEN</div>
@@ -368,99 +325,69 @@ def page_home():
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric(
-        "Kitchen Tools",
-        len(features),
-        "Available tools"
-    )
+    col1.metric("Kitchen Tools", len(features), "Available tools")
+    col2.metric("Saved Creations", saved_count, "Your saved results")
+    col3.metric("Pantry Ingredients", pantry_count, "Your inventory")
 
-    col2.metric(
-        "Saved Creations",
-        saved_count,
-        "Your saved results"
-    )
+    try:
+        ai_status = "Ready" if get_api_key() else "Setup needed"
+    except Exception:
+        ai_status = "Check configuration"
 
-    col3.metric(
-        "Pantry Ingredients",
-        pantry_count,
-        "Your inventory"
-    )
-
-    col4.metric(
-        "AI Assistant",
-        "Ready" if get_api_key() else "Setup needed",
-        "Gemini connection"
-    )
+    col4.metric("AI Assistant", ai_status, "Gemini connection")
 
     st.divider()
 
-    # Quick access section
+    # Quick start
     st.markdown("### ✨ Quick Start")
-    st.write(
-        "Jump straight into one of ChefMate's most useful tools."
-    )
+    st.write("Jump straight into one of ChefMate's most useful tools.")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        if st.button(
-            "🥘 Create a Recipe",
-            type="primary",
-            use_container_width=True
-        ):
+        if st.button("🥘 Create a Recipe", key="home_quick_recipe", type="primary", use_container_width=True):
             st.session_state.page = "AI Recipe Generator"
             st.rerun()
 
     with col2:
-        if st.button(
-            "📸 Recognize Food",
-            use_container_width=True
-        ):
+        if st.button("📸 Recognize Food", key="home_quick_recognition", use_container_width=True):
             st.session_state.page = "Food & Ingredient Recognition"
             st.rerun()
 
     with col3:
-        if st.button(
-            "📅 Plan My Meals",
-            use_container_width=True
-        ):
+        if st.button("📅 Plan My Meals", key="home_quick_mealplan", use_container_width=True):
             st.session_state.page = "AI Meal Planner"
             st.rerun()
 
     st.divider()
 
-    # Search all tools
+    # Search and category filters
     st.markdown("### 🔎 Explore ChefMate Tools")
 
     search = st.text_input(
         "Find a tool",
-        placeholder="Search recipes, nutrition, costs, shopping..."
+        placeholder="Search recipes, nutrition, costs, shopping...",
+        key="home_tool_search"
     )
-
-    categories = [
-        "All Tools",
-        "Create",
-        "Business",
-        "Health & Planning",
-        "Manage",
-        "Learn"
-    ]
 
     selected_category = st.selectbox(
         "Browse by category",
-        categories
+        [
+            "All Tools",
+            "Create",
+            "Business",
+            "Health & Planning",
+            "Manage",
+            "Learn"
+        ],
+        key="home_tool_category"
     )
 
     filtered_features = [
         feature for feature in features
-        if (
-            search.strip().lower() in
-            (
-                feature[1] + " " +
-                feature[2] + " " +
-                feature[3]
-            ).lower()
-        )
+        if search.strip().lower() in (
+            feature[1] + " " + feature[2] + " " + feature[3]
+        ).lower()
         and (
             selected_category == "All Tools"
             or feature[4] == selected_category
@@ -472,21 +399,20 @@ def page_home():
     )
 
     if not filtered_features:
-        st.info(
-            "No matching tools found. Try another search or category."
-        )
+        st.info("No matching tools found. Try another search or category.")
 
     else:
         for start in range(0, len(filtered_features), 3):
             cols = st.columns(3)
 
-            for col, feature in zip(
-                cols,
-                filtered_features[start:start + 3]
+            for index, (col, feature) in enumerate(
+                zip(cols, filtered_features[start:start + 3])
             ):
                 icon, title, description, destination, category = feature
 
-               
+                # Unique key for every tool button
+                button_key = f"home_tool_{start}_{index}_{destination}"
+
                 with col:
                     with st.container(border=True):
                         st.markdown(f"## {icon} {title}")
@@ -495,21 +421,13 @@ def page_home():
 
                         if st.button(
                             f"Open {title} →",
-                            key=f"home_{destination}",
+                            key=button_key,
                             use_container_width=True
                         ):
                             st.session_state.page = destination
                             st.rerun()
 
-                    if st.button(
-                        f"Open {title} →",
-                        key=f"home_{destination}",
-                        use_container_width=True
-                    ):
-                        st.session_state.page = destination
-                        st.rerun()
-
-    # Helpful closing section
+    # Closing section
     st.divider()
 
     st.markdown("""
@@ -529,7 +447,6 @@ def page_home():
         </p>
     </div>
     """, unsafe_allow_html=True)
-
 
 
 
