@@ -221,39 +221,124 @@ def db():
 
 conn = db()
 
-
-
 def get_api_key():
+    """Safely retrieve the Gemini API key."""
     try:
-        return st.secrets.get("GEMINI_API_KEY", "")
+        key = st.secrets.get("GEMINI_API_KEY", "")
+        if key:
+            return str(key).strip()
     except Exception:
-        return os.getenv("GEMINI_API_KEY", "")
+        pass
+
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
 
 def ai_client():
+    """Create the Gemini client safely."""
     key = get_api_key()
+
     if not key:
         return None
-    return genai.Client(api_key=key)
+
+    try:
+        return genai.Client(api_key=key)
+    except Exception:
+        return None
+
 
 def ask_gemini(prompt, image=None):
-    client = ai_client()
-    if client is None:
-        st.error("Gemini API key not configured. Add GEMINI_API_KEY in Streamlit app Secrets. See SETUP.md.")
+    """Send a safe request to Gemini and handle common failures."""
+
+    if not isinstance(prompt, str) or not prompt.strip():
+        st.warning("Please enter some information before requesting AI assistance.")
         return None
-    contents = [prompt]
-    if image is not None:
-        image.seek(0)
-        contents.append(Image.open(image))
+
     try:
+        client = ai_client()
+
+        if client is None:
+            st.error(
+                "ChefMate AI is not configured correctly. "
+                "Please check the GEMINI_API_KEY in Streamlit Secrets."
+            )
+            return None
+
+        contents = [prompt.strip()]
+
+        # Safely prepare an uploaded image, if provided.
+        if image is not None:
+            try:
+                image.seek(0)
+
+                with Image.open(image) as opened_image:
+                    opened_image.load()
+                    prepared_image = opened_image.convert("RGB")
+
+                contents.append(prepared_image)
+
+            except Exception:
+                st.error(
+                    "ChefMate could not read that image. "
+                    "Please upload a valid JPG, JPEG, PNG or WEBP image."
+                )
+                return None
+
+        # Send the request to Gemini.
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=contents,
-            config=types.GenerateContentConfig(temperature=0.7),
+            config=types.GenerateContentConfig(
+                temperature=0.7
+            ),
         )
-        return response.text or "The AI returned an empty response."
+
+        result = response.text
+
+        if not result or not result.strip():
+            st.warning(
+                "The AI returned an empty response. "
+                "Please try again with a different request."
+            )
+            return None
+
+        return result.strip()
+
     except Exception as exc:
-        st.error(f"Gemini request failed: {exc}")
+        error_message = str(exc).lower()
+
+        if "429" in error_message or "resource_exhausted" in error_message:
+            st.error(
+                "ChefMate AI has reached its current request limit. "
+                "Please wait a little and try again."
+            )
+
+        elif "403" in error_message or "permission" in error_message:
+            st.error(
+                "Gemini access was denied. Please check your API key "
+                "and its permissions."
+            )
+
+        elif "401" in error_message or "unauthorized" in error_message:
+            st.error(
+                "Gemini authentication failed. Please check your API key."
+            )
+
+        elif "timeout" in error_message or "connection" in error_message:
+            st.error(
+                "A connection problem prevented ChefMate from contacting "
+                "Gemini. Please check your internet connection and try again."
+            )
+
+        else:
+            st.error(
+                "ChefMate could not complete the AI request. "
+                "Please try again."
+            )
+
         return None
+
+
+
 
 def save_item(item_type, title, content):
     conn.execute(
