@@ -247,10 +247,21 @@ def ai_client():
 
 
 def ask_gemini(prompt, image=None):
-    """Send a safe request to Gemini and handle common failures."""
+    """Send a validated request to Gemini and handle failures safely."""
 
     if not isinstance(prompt, str) or not prompt.strip():
-        st.warning("Please enter some information before requesting AI assistance.")
+        st.warning(
+            "Please enter some information before requesting AI assistance."
+        )
+        return None
+
+    prompt = prompt.strip()
+
+    # Prevent unnecessarily large requests.
+    if len(prompt) > 30000:
+        st.warning(
+            "Your request is too long. Please shorten it and try again."
+        )
         return None
 
     try:
@@ -259,13 +270,13 @@ def ask_gemini(prompt, image=None):
         if client is None:
             st.error(
                 "ChefMate AI is not configured correctly. "
-                "Please check the GEMINI_API_KEY in Streamlit Secrets."
+                "Please check GEMINI_API_KEY in Streamlit Secrets."
             )
             return None
 
-        contents = [prompt.strip()]
+        contents = [prompt]
 
-        # Safely prepare an uploaded image, if provided.
+        # Prepare an uploaded image safely.
         if image is not None:
             try:
                 image.seek(0)
@@ -278,12 +289,12 @@ def ask_gemini(prompt, image=None):
 
             except Exception:
                 st.error(
-                    "ChefMate could not read that image. "
+                    "ChefMate could not read this image. "
                     "Please upload a valid JPG, JPEG, PNG or WEBP image."
                 )
                 return None
 
-        # Send the request to Gemini.
+        # Request an AI response.
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=contents,
@@ -292,11 +303,12 @@ def ask_gemini(prompt, image=None):
             ),
         )
 
-        result = response.text
+        # Safely extract the response.
+        result = getattr(response, "text", None)
 
-        if not result or not result.strip():
+        if not isinstance(result, str) or not result.strip():
             st.warning(
-                "The AI returned an empty response. "
+                "Gemini returned an empty response. "
                 "Please try again with a different request."
             )
             return None
@@ -306,10 +318,14 @@ def ask_gemini(prompt, image=None):
     except Exception as exc:
         error_message = str(exc).lower()
 
-        if "429" in error_message or "resource_exhausted" in error_message:
+        if (
+            "429" in error_message
+            or "resource_exhausted" in error_message
+            or "quota" in error_message
+        ):
             st.error(
                 "ChefMate AI has reached its current request limit. "
-                "Please wait a little and try again."
+                "Please wait and try again later."
             )
 
         elif "403" in error_message or "permission" in error_message:
@@ -323,19 +339,23 @@ def ask_gemini(prompt, image=None):
                 "Gemini authentication failed. Please check your API key."
             )
 
-        elif "timeout" in error_message or "connection" in error_message:
+        elif (
+            "timeout" in error_message
+            or "connection" in error_message
+        ):
             st.error(
-                "A connection problem prevented ChefMate from contacting "
-                "Gemini. Please check your internet connection and try again."
+                "ChefMate could not connect to Gemini. "
+                "Please check your internet connection."
             )
 
         else:
             st.error(
                 "ChefMate could not complete the AI request. "
-                "Please try again."
+                "Please try again later."
             )
 
         return None
+
 
 def save_item(item_type, title, content):
     """Save an AI result safely in the database."""
