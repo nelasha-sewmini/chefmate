@@ -337,15 +337,46 @@ def ask_gemini(prompt, image=None):
 
         return None
 
-
-
-
 def save_item(item_type, title, content):
-    conn.execute(
-        "INSERT INTO saved_items(item_type,title,content,created_at) VALUES(?,?,?,?)",
-        (item_type, title[:200], content, datetime.now().isoformat(timespec="seconds"))
-    )
-    conn.commit()
+    """Save an AI result safely in the database."""
+
+    try:
+        if not item_type or not title or not content:
+            st.warning("Cannot save an empty result.")
+            return
+
+        conn.execute(
+            """
+            INSERT INTO saved_items
+            (item_type, title, content, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                str(item_type).strip(),
+                str(title).strip()[:200],
+                str(content).strip(),
+                datetime.now().isoformat(timespec="seconds")
+            )
+        )
+
+        conn.commit()
+        st.success("Your result has been saved successfully!")
+
+    except sqlite3.Error:
+        try:
+            conn.rollback()
+        except sqlite3.Error:
+            pass
+
+        st.error(
+            "ChefMate could not save this result. "
+            "Please try again."
+        )
+
+
+
+
+
 
 def show_ai_result(result, kind, title):
     if result:
