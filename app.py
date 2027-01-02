@@ -2564,32 +2564,38 @@ Create a clear and practical shopping list.
             f"{days}-day meal plan"
         )
 
-
-
 def page_inventory():
     st.header("🥬 Smart Pantry Manager")
     st.write(
-        "Manage your kitchen inventory, monitor expiry dates "
-        "and discover recipes using ingredients you already have."
+        "Manage your kitchen inventory, track expiry dates, "
+        "reduce food waste and discover recipes using ingredients "
+        "you already have."
     )
 
     today = date.today()
 
-    # Add ingredients
+    # --------------------------------------------------
+    # 1. ADD INGREDIENTS
+    # --------------------------------------------------
     with st.expander("➕ Add a new ingredient", expanded=True):
         with st.form("pantry_add"):
-            ingredient = st.text_input("Ingredient name")
+            ingredient = st.text_input(
+                "Ingredient name",
+                placeholder="e.g. Rice, chicken, tomatoes"
+            )
+
             quantity = st.text_input(
                 "Quantity",
                 placeholder="e.g. 500 g, 2 cups, 3 pieces"
             )
+
             expiry = st.date_input(
                 "Expiry date",
                 value=today
             )
 
             submit = st.form_submit_button(
-                "Add to my pantry",
+                "➕ Add to my pantry",
                 type="primary",
                 use_container_width=True
             )
@@ -2597,174 +2603,389 @@ def page_inventory():
         if submit:
             if not ingredient.strip():
                 st.warning("Please enter an ingredient name.")
+
             else:
-                conn.execute(
-                    "INSERT INTO pantry(ingredient,quantity,expiry) "
-                    "VALUES(?,?,?)",
-                    (ingredient.strip(), quantity.strip(), str(expiry))
-                )
-                conn.commit()
-                st.success(f"{ingredient} added to your pantry!")
-                st.rerun()
+                try:
+                    conn.execute(
+                        """
+                        INSERT INTO pantry (ingredient, quantity, expiry)
+                        VALUES (?, ?, ?)
+                        """,
+                        (
+                            ingredient.strip(),
+                            quantity.strip(),
+                            str(expiry)
+                        )
+                    )
 
-    rows = conn.execute(
-        "SELECT id, ingredient, quantity, expiry "
-        "FROM pantry ORDER BY expiry"
-    ).fetchall()
+                    conn.commit()
+                    st.success(
+                        f"{ingredient.strip()} added to your pantry!"
+                    )
+                    st.rerun()
 
-    if not rows:
-        st.info("Your pantry is empty. Add your first ingredient above.")
+                except sqlite3.Error:
+                    conn.rollback()
+                    st.error(
+                        "Unable to add this ingredient. Please try again."
+                    )
+
+    # --------------------------------------------------
+    # 2. LOAD PANTRY DATA
+    # --------------------------------------------------
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, ingredient, quantity, expiry
+            FROM pantry
+            ORDER BY expiry ASC, ingredient ASC
+            """
+        ).fetchall()
+
+    except sqlite3.Error:
+        st.error("Unable to load your pantry. Please try again.")
         return
 
-    # Calculate pantry statistics
+    if not rows:
+        st.info(
+            "Your pantry is empty. Add your first ingredient above."
+        )
+        return
+
+    # --------------------------------------------------
+    # 3. CLASSIFY INGREDIENTS
+    # --------------------------------------------------
     expired = []
     expiring = []
-    safe = []
+    fresh = []
+    unknown_dates = []
 
     for row in rows:
         try:
-            expiry_date = date.fromisoformat(row[3])
+            expiry_date = date.fromisoformat(str(row[3]))
+
             if expiry_date < today:
                 expired.append(row)
+
             elif (expiry_date - today).days <= 7:
                 expiring.append(row)
-            else:
-                safe.append(row)
-        except (ValueError, TypeError):
-            safe.append(row)
 
+            else:
+                fresh.append(row)
+
+        except (ValueError, TypeError):
+            unknown_dates.append(row)
+
+    # --------------------------------------------------
+    # 4. PANTRY DASHBOARD
+    # --------------------------------------------------
     st.divider()
     st.subheader("📊 Pantry overview")
 
-    a, b, c = st.columns(3)
-    a.metric("Total ingredients", len(rows))
-    b.metric("Expiring soon", len(expiring))
-    c.metric("Expired", len(expired))
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Total ingredients", len(rows))
+    col2.metric("Expiring soon", len(expiring))
+    col3.metric("Fresh", len(fresh))
+    col4.metric("Past expiry", len(expired))
 
     if expired:
         st.error(
-            f"⚠️ You have {len(expired)} ingredient(s) past their "
-            "recorded expiry date. Check them before use."
+            f"⚠️ {len(expired)} ingredient(s) are past their "
+            "recorded expiry date. Check food condition and "
+            "food-safety guidance before deciding whether to discard."
         )
 
     if expiring:
         st.warning(
-            f"⏰ {len(expiring)} ingredient(s) expire within the next 7 days."
+            f"⏰ {len(expiring)} ingredient(s) have a recorded "
+            "expiry date within the next 7 days."
         )
 
-    st.divider()
+    if unknown_dates:
+        st.info(
+            f"ℹ️ {len(unknown_dates)} ingredient(s) have an "
+            "unavailable or invalid expiry date."
+        )
 
-    # Search ingredients
+    # --------------------------------------------------
+    # 5. EXPIRY PRIORITY
+    # --------------------------------------------------
+    if expiring:
+        st.subheader("⏰ Use these ingredients soon")
+
+        for row in expiring:
+            try:
+                expiry_date = date.fromisoformat(str(row[3]))
+                days_left = (expiry_date - today).days
+
+                if days_left == 0:
+                    timing = "Expires today"
+                else:
+                    timing = f"{days_left} day(s) remaining"
+
+                st.write(
+                    f"- **{row[1]}** — {row[2] or 'Quantity unknown'} "
+                    f"({timing})"
+                )
+
+            except (ValueError, TypeError):
+                continue
+
+    # --------------------------------------------------
+    # 6. SEARCH AND FILTER
+    # --------------------------------------------------
+    st.divider()
     st.subheader("📦 Your kitchen inventory")
 
-    search = st.text_input(
-        "🔍 Search ingredients",
-        placeholder="Search your pantry..."
-    )
+    col1, col2 = st.columns(2)
 
-    filtered_rows = [
-        row for row in rows
-        if search.lower() in row[1].lower()
-    ]
+    with col1:
+        search = st.text_input(
+            "🔍 Search ingredients",
+            placeholder="e.g. rice, chicken, milk"
+        ).strip().casefold()
+
+    with col2:
+        status_filter = st.selectbox(
+            "Filter by expiry status",
+            [
+                "All ingredients",
+                "Expired",
+                "Expiring within 7 days",
+                "Fresh",
+                "Date unavailable"
+            ]
+        )
+
+    filtered_rows = []
+
+    for row in rows:
+        name = str(row[1] or "")
+        
+        try:
+            expiry_date = date.fromisoformat(str(row[3]))
+
+            if expiry_date < today:
+                status = "Expired"
+            elif (expiry_date - today).days <= 7:
+                status = "Expiring within 7 days"
+            else:
+                status = "Fresh"
+
+        except (ValueError, TypeError):
+            status = "Date unavailable"
+
+        matches_search = search in name.casefold()
+
+        matches_status = (
+            status_filter == "All ingredients"
+            or status_filter == status
+        )
+
+        if matches_search and matches_status:
+            filtered_rows.append(row)
 
     st.caption(
         f"Showing {len(filtered_rows)} of {len(rows)} ingredients"
     )
 
-    for rid, name, qty, exp in filtered_rows:
-        try:
-            expiry_date = date.fromisoformat(exp)
-            days_left = (expiry_date - today).days
+    if not filtered_rows:
+        st.info("No matching ingredients found.")
 
-            if days_left < 0:
-                status = "🔴 Expired"
-            elif days_left <= 7:
+    # --------------------------------------------------
+    # 7. INGREDIENT MANAGEMENT
+    # --------------------------------------------------
+    for rid, name, qty, exp in filtered_rows:
+
+        try:
+            expiry_date = date.fromisoformat(str(exp))
+
+            if expiry_date < today:
+                status = "🔴 Past expiry"
+
+            elif (expiry_date - today).days <= 7:
                 status = "🟠 Expiring soon"
+
             else:
                 status = "🟢 Fresh"
+
         except (ValueError, TypeError):
             status = "⚪ Date unavailable"
 
         with st.expander(f"{name} · {status}"):
 
-            st.write(f"**Expiry date:** {exp or 'Not specified'}")
+            st.write(
+                f"**Current quantity:** {qty or 'Not specified'}"
+            )
+
+            st.write(
+                f"**Expiry date:** {exp or 'Not specified'}"
+            )
 
             with st.form(f"pantry_edit_{rid}"):
+
                 new_quantity = st.text_input(
                     "Update quantity",
                     value=qty or ""
                 )
 
-                update = st.form_submit_button(
-                    "💾 Update quantity"
+                try:
+                    current_expiry = date.fromisoformat(str(exp))
+                except (ValueError, TypeError):
+                    current_expiry = today
+
+                new_expiry = st.date_input(
+                    "Update expiry date",
+                    value=current_expiry,
+                    key=f"pantry_expiry_{rid}"
                 )
 
-                if update:
+                update = st.form_submit_button(
+                    "💾 Save changes",
+                    use_container_width=True
+                )
+
+            if update:
+                try:
                     conn.execute(
-                        "UPDATE pantry SET quantity=? WHERE id=?",
-                        (new_quantity.strip(), rid)
+                        """
+                        UPDATE pantry
+                        SET quantity = ?, expiry = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            new_quantity.strip(),
+                            str(new_expiry),
+                            rid
+                        )
                     )
+
                     conn.commit()
-                    st.success("Quantity updated!")
+                    st.success("Ingredient updated successfully!")
                     st.rerun()
+
+                except sqlite3.Error:
+                    conn.rollback()
+                    st.error("Unable to update this ingredient.")
 
             if st.button(
                 "🗑️ Remove ingredient",
-                key=f"pantry_delete_{rid}"
+                key=f"pantry_delete_{rid}",
+                use_container_width=True
             ):
-                conn.execute(
-                    "DELETE FROM pantry WHERE id=?",
-                    (rid,)
-                )
-                conn.commit()
-                st.success("Ingredient removed.")
-                st.rerun()
+                try:
+                    conn.execute(
+                        "DELETE FROM pantry WHERE id = ?",
+                        (rid,)
+                    )
 
+                    conn.commit()
+                    st.success("Ingredient removed from your pantry.")
+                    st.rerun()
+
+                except sqlite3.Error:
+                    conn.rollback()
+                    st.error("Unable to remove this ingredient.")
+
+    # --------------------------------------------------
+    # 8. AI RECIPE SUGGESTIONS
+    # --------------------------------------------------
     st.divider()
-
-    # AI recipe suggestions
     st.subheader("👩‍🍳 Create recipes from your pantry")
+
+    st.write(
+        "ChefMate can suggest recipes using your available ingredients "
+        "and prioritise ingredients approaching their recorded expiry dates."
+    )
 
     if st.button(
         "✨ Suggest recipes using my ingredients",
         type="primary",
         use_container_width=True
     ):
+
+        # Exclude ingredients past their recorded expiry date.
+        usable_rows = fresh + expiring + unknown_dates
+
+        if not usable_rows:
+            st.warning(
+                "No ingredients are currently available for recipe "
+                "suggestions. Check your pantry and expiry dates."
+            )
+            return
+
         pantry_text = "\n".join(
-            f"- {r[1]}: {r[2] or 'Quantity unknown'} "
-            f"(Expiry: {r[3] or 'Unknown'})"
-            for r in rows
+            (
+                f"- {r[1]}: {r[2] or 'Quantity unknown'} "
+                f"(Recorded expiry: {r[3] or 'Unknown'})"
+            )
+            for r in usable_rows
         )
 
         prompt = f"""
-        Act as a professional chef.
+You are ChefMate AI, an expert professional chef and food-waste
+reduction assistant.
 
-        Suggest 3 practical recipes using these pantry ingredients:
+Suggest 3 practical and delicious recipes using these pantry ingredients.
 
-        {pantry_text}
+AVAILABLE PANTRY INGREDIENTS:
+{pantry_text}
 
-        Prioritize ingredients approaching their expiry dates,
-        but never recommend food that may be spoiled or unsafe.
+IMPORTANT REQUIREMENTS:
 
-        For each recipe include:
-        - Recipe name
-        - Ingredients and quantities
-        - Preparation instructions
-        - Cooking time
-        - Additional ingredients needed
+1. Prioritise ingredients approaching their recorded expiry dates.
+2. Never recommend using ingredients that are past their recorded
+   expiry date.
+3. An unknown expiry date does not prove that food is safe.
+   Remind the user to inspect it before use.
+4. Respect the quantities available. Do not assume unlimited stock.
+5. Identify ingredients that need to be purchased separately.
+6. Suggest practical ways to use leftover ingredients.
+7. Include ingredient quantities and serving sizes.
+8. Provide clear, numbered cooking instructions.
+9. Include preparation time and cooking time.
+10. Suggest safe storage practices where appropriate.
+11. Do not claim that food is safe based only on its appearance
+    or recorded expiry date.
 
-        Clearly remind the user to inspect food quality and
-        verify food safety before cooking.
-        """
+For each recipe include:
 
-        with st.spinner("ChefMate is creating pantry recipes..."):
-            result = ask_gemini(prompt)
+- Recipe name
+- Short description
+- Ingredients and quantities
+- Pantry ingredients used
+- Additional ingredients to purchase
+- Preparation instructions
+- Cooking time
+- Suggested servings
+- Food-waste reduction tip
 
-        show_ai_result(
-            result,
-            "pantry_recipes",
-            "Smart pantry recipe suggestions"
-        )
+Finish with a short section explaining which pantry ingredients
+should be considered first to reduce waste.
+
+Use clear, attractive Markdown formatting.
+"""
+
+        with st.spinner("👩‍🍳 ChefMate is creating pantry recipes..."):
+            try:
+                result = ask_gemini(prompt)
+
+                if result:
+                    show_ai_result(
+                        result,
+                        "pantry_recipes",
+                        "Smart pantry recipe suggestions"
+                    )
+
+            except Exception:
+                st.error(
+                    "Unable to generate pantry recipes. "
+                    "Please try again."
+                )
+
+
+
 
 def page_shopping():
     st.header("🛒 AI Shopping List Generator")
