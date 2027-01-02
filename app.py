@@ -3323,29 +3323,39 @@ def page_cuisine():
                 f"Details: {e}"
             )
 
-
-
-
-
-
-
-
 def page_saved():
     st.header("📚 Saved ChefMate Results")
-    st.write("Your personal collection of recipes, meal plans and cooking ideas.")
+    st.write(
+        "Your personal collection of recipes, meal plans "
+        "and cooking ideas."
+    )
 
-    rows = conn.execute(
-        "SELECT id, item_type, title, content, created_at "
-        "FROM saved_items ORDER BY id DESC"
-    ).fetchall()
+    # Safely retrieve saved results
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, item_type, title, content, created_at
+            FROM saved_items
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+    except sqlite3.Error:
+        st.error("Unable to load saved results. Please try again.")
+        return
 
     if not rows:
-        st.info("No saved results yet. Generate something and use its Save button.")
+        st.info(
+            "No saved results yet. Generate something "
+            "and use its Save button."
+        )
         return
 
     # Dashboard statistics
     total = len(rows)
-    categories = sorted(set(row[1] for row in rows))
+    categories = sorted({
+        str(row[1] or "Other") for row in rows
+    })
 
     col1, col2 = st.columns(2)
     col1.metric("Total Saved Results", total)
@@ -3357,7 +3367,7 @@ def page_saved():
     search = st.text_input(
         "🔍 Search your saved results",
         placeholder="Search recipes, meal plans, ingredients..."
-    )
+    ).strip().casefold()
 
     # Category filter
     selected_category = st.selectbox(
@@ -3369,9 +3379,14 @@ def page_saved():
     filtered_rows = []
 
     for rid, kind, title, content, created in rows:
+        kind = str(kind or "Other")
+        title = str(title or "Untitled result")
+        content = str(content or "")
+        created = str(created or "Date unavailable")
+
         matches_search = (
-            search.lower() in title.lower()
-            or search.lower() in content.lower()
+            search in title.casefold()
+            or search in content.casefold()
         )
 
         matches_category = (
@@ -3380,21 +3395,25 @@ def page_saved():
         )
 
         if matches_search and matches_category:
-            filtered_rows.append((rid, kind, title, content, created))
+            filtered_rows.append(
+                (rid, kind, title, content, created)
+            )
 
-    st.caption(f"Showing {len(filtered_rows)} of {total} saved results")
+    st.caption(
+        f"Showing {len(filtered_rows)} of {total} saved results"
+    )
 
     if not filtered_rows:
         st.warning("No matching saved results found.")
         return
 
-    # Display saved results
+    # Display results
     for rid, kind, title, content, created in filtered_rows:
 
-        with st.expander(f"📄 {title} · {kind} · {created}"):
-
+        with st.expander(
+            f"📄 {title} · {kind} · {created}"
+        ):
             st.markdown(content)
-
             st.divider()
 
             col1, col2 = st.columns(2)
@@ -3415,13 +3434,29 @@ def page_saved():
                     key=f"saved_del_{rid}",
                     use_container_width=True
                 ):
-                    conn.execute(
-                        "DELETE FROM saved_items WHERE id=?",
-                        (rid,)
-                    )
-                    conn.commit()
-                    st.success("Saved result deleted.")
-                    st.rerun()
+                    try:
+                        conn.execute(
+                            "DELETE FROM saved_items WHERE id = ?",
+                            (rid,)
+                        )
+                        conn.commit()
+
+                        st.success("Saved result deleted.")
+                        st.rerun()
+
+                    except sqlite3.Error:
+                        conn.rollback()
+                        st.error(
+                            "Unable to delete this result. "
+                            "Please try again."
+                        )
+
+
+
+
+
+
+
 
 
 PAGES = {
