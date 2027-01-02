@@ -880,7 +880,16 @@ def page_recognition():
         use_container_width=True
     )
 
+    
     if analyse:
+        if len(extra.strip()) > 1000:
+            st.warning("Please keep your additional question under 1000 characters.")
+            return
+
+        if uploaded.size > 10 * 1024 * 1024:
+            st.warning("Please upload an image smaller than 10 MB.")
+            return
+
         if mode == "Identify ingredients":
             analysis_focus = """
             Identify the visible food ingredients.
@@ -894,6 +903,106 @@ def page_recognition():
 
             Do not invent ingredients that cannot be seen.
             """
+
+        elif mode == "Identify a prepared dish":
+            analysis_focus = """
+            Identify the likely prepared dish.
+
+            Include:
+            - Likely dish name.
+            - Cuisine or regional origin, if recognizable.
+            - Visible ingredients and components.
+            - Cooking method, if reasonably identifiable.
+            - Appearance, texture and presentation.
+            - Confidence level and uncertainties.
+
+            Do not claim exact ingredients or cooking methods
+            when they cannot be determined from the image.
+            """
+
+        else:
+            analysis_focus = """
+            Identify both the visible ingredients and any
+            prepared dishes.
+
+            Explain:
+            - Likely food and ingredient names.
+            - Visible characteristics.
+            - Possible dish components.
+            - Confidence level for each identification.
+            - Any uncertainty in the analysis.
+            """
+
+        prompt = f"""
+You are ChefMate AI, a professional chef and food
+identification assistant.
+
+Carefully analyse the uploaded food photograph.
+
+ANALYSIS TYPE:
+{mode}
+
+ANALYSIS INSTRUCTIONS:
+{analysis_focus}
+
+ADDITIONAL USER QUESTION:
+{extra or "No additional question."}
+
+PROVIDE THE RESULTS IN THIS FORMAT:
+
+# 1. Food Image Overview
+Describe what is visibly present in the image.
+
+# 2. Food and Ingredient Identification
+List the likely food items and their confidence levels.
+Clearly distinguish visual observations from guesses.
+
+# 3. Estimated Quantities
+Provide approximate quantities only when the image
+allows a reasonable visual estimate.
+Explain that exact weights cannot be determined from
+a photograph alone.
+
+# 4. Freshness and Appearance
+Describe visible signs of freshness or deterioration,
+if any.
+Do not declare food safe or unsafe based only on an image.
+
+# 5. Suggested Recipes
+Suggest three practical dishes based on the ingredients
+that can actually be identified.
+List any additional ingredients required.
+
+# 6. Storage Recommendations
+Give general storage suggestions for the identified foods.
+
+# 7. Preparation Tips
+Suggest suitable preparation methods where relevant.
+
+# 8. Answer to the Additional Question
+Answer the user's question if one was provided.
+
+IMPORTANT:
+- Never invent unseen ingredients.
+- Clearly communicate uncertainty.
+- Do not claim allergy safety.
+- Do not guarantee food freshness or food safety.
+- Use clear, professional Markdown.
+"""
+
+        with st.spinner(
+            "👨‍🍳 ChefMate is carefully analysing your image..."
+        ):
+            result = ask_gemini(prompt, uploaded)
+
+        if result:
+            st.success("Food image analysis completed!")
+            show_ai_result(
+                result,
+                "image_analysis",
+                "Food image analysis"
+            )
+
 
         elif mode == "Identify a prepared dish":
             analysis_focus = """
