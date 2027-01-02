@@ -417,14 +417,46 @@ def save_item(item_type, title, content):
 
 
 
+
 def show_ai_result(result, kind, title):
-    if result:
-        st.markdown(result)
+    """Display, download and save AI-generated results safely."""
+
+    if not isinstance(result, str) or not result.strip():
+        st.warning("No AI result is available to display.")
+        return
+
+    if not kind or not title:
+        st.error("Unable to display this result because its details are missing.")
+        return
+
+    # Display the generated result.
+    st.markdown(result)
+
+    st.divider()
+
+    # Download and save controls.
+    col1, col2 = st.columns(2)
+
+    safe_kind = str(kind).strip().replace(" ", "_")
+    safe_title = str(title).strip().replace(" ", "_")
+
+    with col1:
+        st.download_button(
+            "⬇️ Download",
+            data=result,
+            file_name=f"chefmate_{safe_kind}.txt",
+            mime="text/plain",
+            key=f"download_{safe_kind}_{safe_title}",
+            use_container_width=True
+        )
+
+    with col2:
         st.button(
             "💾 Save this result",
-            key=f"save_{kind}_{title}",
+            key=f"save_{safe_kind}_{safe_title}",
             on_click=save_item,
             args=(kind, title, result),
+            use_container_width=True
         )
 
 
