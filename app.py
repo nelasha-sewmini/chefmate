@@ -642,7 +642,6 @@ def page_home():
     """, unsafe_allow_html=True)
 
 
-
 def page_recipe():
     st.header("🥘 AI Recipe Studio")
     st.write(
@@ -678,7 +677,8 @@ def page_recipe():
                 "🍽️ Number of servings",
                 min_value=1,
                 max_value=30,
-                value=2
+                value=2,
+                step=1
             )
 
         with col2:
@@ -721,62 +721,91 @@ def page_recipe():
             use_container_width=True
         )
 
-    if submitted:
-        if not ingredients.strip():
-            st.warning("Please enter at least one ingredient.")
-            return
+    if not submitted:
+        return
 
-        prompt = f"""
-        You are ChefMate AI, an expert professional chef.
+    # Validate user input.
+    ingredients = ingredients.strip()
 
-        Create one original, practical and delicious recipe.
+    if not ingredients:
+        st.warning("Please enter at least one ingredient.")
+        return
 
-        AVAILABLE INGREDIENTS:
-        {ingredients}
+    if len(ingredients) > 5000:
+        st.warning(
+            "Your ingredient list is too long. "
+            "Please shorten it to 5,000 characters or fewer."
+        )
+        return
 
-        CUISINE: {cuisine}
-        DIFFICULTY: {difficulty}
-        SERVINGS: Exactly {servings} people
-        COOKING METHOD: {cooking_method}
-        MAXIMUM COOKING TIME: {minutes} minutes
-        BUDGET: {budget or 'Not specified'}
-        DIETARY REQUIREMENTS / ALLERGIES: {diet or 'Not specified'}
-        ADDITIONAL PREFERENCES: {extra or 'None'}
+    if len(diet) > 500:
+        st.warning(
+            "Please shorten your dietary requirements to 500 characters."
+        )
+        return
 
-        RECIPE REQUIREMENTS:
+    if len(extra) > 1500:
+        st.warning(
+            "Please shorten your additional instructions."
+        )
+        return
 
-        1. Create a suitable and attractive recipe title.
-        2. Explain the dish in a short introduction.
-        3. Give preparation, cooking and total time.
-        4. State the difficulty level.
-        5. Provide exact ingredient quantities for {servings} people.
-        6. Clearly identify ingredients that must be purchased.
-        7. Give numbered, detailed cooking instructions.
-        8. Include professional chef tips.
-        9. Suggest suitable substitutions.
-        10. Mention likely allergens.
-        11. Include serving and presentation suggestions.
+    if len(budget) > 100:
+        st.warning("Please enter a shorter budget description.")
+        return
 
-        Keep the recipe practical and respect the cooking method
-        and maximum time as closely as possible.
+    prompt = f"""
+You are ChefMate AI, an expert professional chef.
 
-        Do not claim that a recipe is allergy-safe without
-        verifying ingredient labels and cross-contamination risks.
+Create one original, practical and delicious recipe.
 
-        Use attractive, well-organized Markdown.
-        """
+AVAILABLE INGREDIENTS:
+{ingredients}
 
-        with st.spinner("👨‍🍳 ChefMate is creating your recipe..."):
-            result = ask_gemini(prompt)
+CUISINE: {cuisine}
+DIFFICULTY: {difficulty}
+SERVINGS: Exactly {servings} people
+COOKING METHOD: {cooking_method}
+MAXIMUM COOKING TIME: {minutes} minutes
+BUDGET: {budget or 'Not specified'}
+DIETARY REQUIREMENTS / ALLERGIES: {diet or 'Not specified'}
+ADDITIONAL PREFERENCES: {extra or 'None'}
 
-        if result:
-            st.success("Your personalized recipe is ready!")
+RECIPE REQUIREMENTS:
 
-            show_ai_result(
-                result,
-                "recipe",
-                "Personalized recipe"
-            )
+1. Create an attractive recipe title.
+2. Explain the dish in a short introduction.
+3. Give preparation, cooking and total time.
+4. State the difficulty level.
+5. Provide ingredient quantities for exactly {servings} people.
+6. Identify ingredients that must be purchased.
+7. Give numbered, detailed cooking instructions.
+8. Include professional chef tips.
+9. Suggest suitable substitutions.
+10. Mention likely allergens.
+11. Include serving and presentation suggestions.
+12. Respect dietary requirements and allergies.
+13. Never claim a recipe is allergy-safe without checking
+    product labels and cross-contamination risks.
+14. Respect the requested cooking method, budget and time
+    as closely as possible.
+15. Clearly mention any assumptions.
+
+Use attractive, well-organized Markdown.
+"""
+
+    with st.spinner("👨‍🍳 ChefMate is creating your recipe..."):
+        result = ask_gemini(prompt)
+
+    if result:
+        st.success("Your personalized recipe is ready!")
+
+        show_ai_result(
+            result,
+            "recipe",
+            "Personalized recipe"
+        )
+
 
 
 
