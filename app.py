@@ -182,41 +182,60 @@ hr {
 </style>
 """, unsafe_allow_html=True)
 
-
 def db():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    """Initialize and safely connect to the ChefMate database."""
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS saved_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_type TEXT NOT NULL,
-            title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            created_at TEXT NOT NULL
+    connection = None
+
+    try:
+        connection = sqlite3.connect(
+            DB_PATH,
+            check_same_thread=False,
+            timeout=30
         )
-    """)
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS pantry (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ingredient TEXT NOT NULL,
-            quantity TEXT,
-            expiry TEXT
+        # Wait for database locks instead of failing immediately.
+        connection.execute("PRAGMA busy_timeout = 30000")
+
+        # Enable foreign-key enforcement.
+        connection.execute("PRAGMA foreign_keys = ON")
+
+        # Create saved results table.
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS saved_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+
+        # Create pantry table.
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS pantry (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ingredient TEXT NOT NULL,
+                quantity TEXT,
+                expiry TEXT
+            )
+        """)
+
+        connection.commit()
+
+        return connection
+
+    except sqlite3.Error:
+        if connection is not None:
+            connection.close()
+
+        st.error(
+            "ChefMate could not initialize its database. "
+            "Please check the database configuration and try again."
         )
-    """)
+        st.stop()
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS customer_ratings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            feature TEXT NOT NULL,
-            rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
-            feedback TEXT,
-            created_at TEXT NOT NULL
-        )
-    """)
 
-    conn.commit()
-    return conn
 
 
 conn = db()
