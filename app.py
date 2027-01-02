@@ -2494,9 +2494,28 @@ def page_mealplan():
         )
 
     if submit:
+       
+        # Validate user inputs
         if not meals:
             st.warning("Please select at least one meal.")
             return
+
+        if len(budget.strip()) > 100:
+            st.warning("Please keep the budget description under 100 characters.")
+            return
+
+        if len(calorie_target.strip()) > 100:
+            st.warning("Please keep the calorie target under 100 characters.")
+            return
+
+        if len(preference.strip()) > 1000:
+            st.warning("Please shorten your dietary requirements.")
+            return
+
+        if len(extra.strip()) > 1000:
+            st.warning("Please shorten your additional instructions.")
+            return
+
 
         meal_list = ", ".join(meals)
 
