@@ -2766,12 +2766,12 @@ def page_inventory():
             "Smart pantry recipe suggestions"
         )
 
-
 def page_shopping():
     st.header("🛒 AI Shopping List Generator")
     st.write(
-        "Create an organised shopping list from your recipes or weekly meal plan. "
-        "ChefMate combines duplicate ingredients and estimates the quantities needed."
+        "Create a practical shopping list from your recipes or meal plan. "
+        "ChefMate combines ingredients, estimates quantities and helps "
+        "reduce unnecessary purchases."
     )
 
     with st.form("shopping_form"):
@@ -2838,13 +2838,19 @@ def page_shopping():
         )
 
         available = st.text_area(
-            "Ingredients already available (optional)",
-            placeholder="e.g. Rice, salt, pepper, cooking oil"
+            "Ingredients already available",
+            placeholder=(
+                "Enter ingredients and quantities if known.\n"
+                "e.g. Rice 2 kg, salt 500 g, onions 3"
+            )
         )
 
         extra = st.text_area(
             "Additional instructions (optional)",
-            placeholder="e.g. Include household essentials, avoid expensive ingredients"
+            placeholder=(
+                "e.g. Include household essentials, "
+                "avoid expensive ingredients"
+            )
         )
 
         submit = st.form_submit_button(
@@ -2853,17 +2859,19 @@ def page_shopping():
             use_container_width=True
         )
 
-    if submit:
-        if not recipes.strip():
-            st.warning("Please enter at least one recipe or menu item.")
-            return
+    if not submit:
+        return
 
-        prompt = f"""
-You are ChefMate AI, an expert kitchen and grocery planning assistant.
+    if not recipes.strip():
+        st.warning("Please enter at least one recipe or menu item.")
+        return
 
-Create a complete, practical and consolidated shopping list.
+    prompt = f"""
+You are ChefMate AI, an expert grocery planner and professional chef.
 
-MEAL PLAN:
+Create a detailed, realistic and consolidated shopping list.
+
+MEALS AND RECIPES:
 {recipes}
 
 NUMBER OF PEOPLE: {people}
@@ -2871,90 +2879,106 @@ NUMBER OF DAYS: {days}
 BUDGET: {budget}
 CUISINE: {cuisine}
 DIETARY REQUIREMENTS AND ALLERGIES: {dietary or "Not specified"}
-ALREADY AVAILABLE: {available or "Not specified"}
+EXISTING KITCHEN STOCK: {available or "Not specified"}
 ADDITIONAL INSTRUCTIONS: {extra or "None"}
 
-IMPORTANT INSTRUCTIONS:
+QUANTITY AND PLANNING RULES:
 
-1. Calculate ingredient quantities for {people} people over {days} days.
-2. Combine duplicate ingredients across all recipes.
-3. Avoid listing the same ingredient multiple times.
-4. Subtract ingredients already available where quantities are clear.
-5. Do not assume an ingredient is available in unlimited quantities.
-6. Organise the shopping list into these categories:
-   - Vegetables and fruits
-   - Meat, fish and seafood
-   - Dairy and eggs
-   - Grains, rice and flour
-   - Spices and seasonings
-   - Pantry and cooking essentials
-   - Other items
-7. Give realistic quantities using suitable units such as kg, g, litres,
-   ml, packets, pieces or bunches.
-8. Clearly mark quantities that are approximate.
-9. Respect all dietary requirements and allergies.
-10. Suggest economical alternatives where appropriate.
-11. Avoid unnecessary purchases and excessive quantities.
-12. Include a final estimated shopping summary, but do not invent exact
-    supermarket prices.
-13. If a recipe does not provide enough detail, make reasonable assumptions
-    and clearly identify them.
+1. Plan quantities for exactly {people} people over {days} days.
+2. Treat the entered meals as the meals to be covered during this period.
+3. If meal frequency or serving sizes are unclear, state your assumptions.
+4. Combine duplicate ingredients across all recipes.
+5. Use one consolidated quantity for each ingredient.
+6. Distinguish between required quantities and quantities already available.
+7. Subtract existing stock only when its quantity is known.
+8. Never assume that an ingredient is available in unlimited quantities.
+9. If existing stock has no quantity, list it under "Check Existing Stock"
+   instead of subtracting an invented amount.
+10. Use sensible units: kg, g, litres, ml, packets, pieces or bunches.
+11. Round quantities to practical shopping amounts.
+12. Clearly label estimates and assumptions.
+13. Do not invent exact supermarket prices.
+14. Respect dietary requirements and allergies throughout the list.
+15. For allergies, identify possible ingredient and cross-contamination
+    concerns. Do not claim a product is allergy-safe without label checks.
+16. Prioritise affordable, commonly available ingredients where appropriate.
+17. Avoid unnecessary purchases and excessive quantities.
+
+ORGANISE THE SHOPPING LIST INTO:
+
+- Vegetables and fruits
+- Meat, fish and seafood
+- Dairy and eggs
+- Grains, rice and flour
+- Spices and seasonings
+- Pantry and cooking essentials
+- Other items
 
 OUTPUT FORMAT:
 
 # CHEFMATE SHOPPING LIST
 
-## Meal Plan Summary
-Include the number of people, days and meals considered.
+## 1. Meal Plan Summary
+Include people, days, meals and planning assumptions.
 
-## Shopping List
-Organise the ingredients under the categories above.
-
-For each item include:
+## 2. Consolidated Shopping List
+Use a table with:
 - Ingredient
-- Required quantity
-- Which recipe or recipes use it
-- Whether the quantity is approximate
+- Total quantity to buy
+- Recipe or recipes using it
+- Approximate or calculated quantity
 
-## Already Available
-List ingredients that can be used from the existing kitchen stock.
+Group items under the shopping categories above.
 
-## Budget-Saving Suggestions
-Give practical ways to reduce shopping costs.
+## 3. Existing Kitchen Stock
+List ingredients already available and their quantities.
+Do not count these as purchases when their quantities are unknown.
 
-## Final Shopping Checklist
-Provide a simple checkbox-style checklist.
+## 4. Items to Check at Home
+List ingredients whose availability or quantity needs checking.
 
-## Important Notes
-Mention assumptions and quantities that may need adjustment.
+## 5. Budget-Saving Suggestions
+Suggest practical ways to reduce waste and cost.
 
-Make the result clear, detailed, practical and easy to use while shopping.
+## 6. Final Shopping Checklist
+Use Markdown checkboxes for every item that needs purchasing.
+
+## 7. Important Notes
+Explain assumptions, estimates, allergy precautions and quantities
+that may need adjustment.
+
+Make the result clear, organised and convenient to use while shopping.
 """
 
-        with st.spinner("🛒 ChefMate is preparing your shopping list..."):
-            try:
-                result = ask_gemini(prompt)
+    with st.spinner("🛒 ChefMate is preparing your shopping list..."):
+        try:
+            result = ask_gemini(prompt)
 
-                if result:
-                    show_ai_result(
-                        result,
-                        "shopping_list",
-                        "Shopping list"
-                    )
+            if result:
+                st.success("Your shopping list is ready!")
 
-                    st.download_button(
-                        "⬇️ Download Shopping List",
-                        data=result,
-                        file_name="chefmate_shopping_list.txt",
-                        mime="text/plain",
-                        use_container_width=True
-                    )
-
-            except Exception as e:
-                st.error(
-                    f"Unable to generate the shopping list. Please try again. "
-                    f"Error: {e}"
+                show_ai_result(
+                    result,
+                    "shopping_list",
+                    "Shopping list"
                 )
+
+                st.download_button(
+                    "⬇️ Download Shopping List",
+                    data=result,
+                    file_name="chefmate_shopping_list.txt",
+                    mime="text/plain",
+                    use_container_width=True,
+                    key="download_shopping_list"
+                )
+
+        except Exception:
+            st.error(
+                "ChefMate could not generate your shopping list. "
+                "Please check your connection and try again."
+            )
+
+
 
 def page_reviews():
     st.header("💬 Customer Review Analyzer")
